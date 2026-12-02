@@ -31,6 +31,13 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      # Groups default to version updates only; this one batches security updates.
+      # Kept here (not the repo-level "Grouped security updates" toggle, which stays
+      # off) so the policy is versioned and reviewed.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   # GitHub Actions
   # Grouped so multi-step actions move in lockstep: github/codeql-action/init and
@@ -57,3 +64,8 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      # Keeps codeql-action/init and /analyze together for security fixes too.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
