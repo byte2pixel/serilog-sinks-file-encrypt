@@ -28,6 +28,9 @@ updates:
           - "patch"
 
   # GitHub Actions
+  # Grouped so multi-step actions move in lockstep: github/codeql-action/init and
+  # /analyze are tracked as separate dependencies, and bumping only one fails CodeQL
+  # with a version-mismatch error (see #135/#136).
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -41,3 +44,8 @@ updates:
     commit-message:
       prefix: "ci"
       include: "scope"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
