@@ -12,6 +12,11 @@ updates:
       - "/examples"
     schedule:
       interval: "monthly"
+    # Supply-chain hardening: don't propose a release until it has been public for a
+    # week, so compromised versions that get yanked quickly never reach a PR.
+    # Security updates ignore cooldown and still arrive immediately.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     reviewers:
       - "byte2pixel"
@@ -35,6 +40,9 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    # See the NuGet entry: one-week supply-chain cooldown; security updates bypass it.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 3
     reviewers:
       - "byte2pixel"
