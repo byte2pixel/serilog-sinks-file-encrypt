@@ -60,7 +60,7 @@ When using Serilog.Sinks.File.Encrypt in production, follow these security best 
 
 #### Key Generation
 
-- **Use 2048-bit RSA keys minimum**: Default is 2048-bit, but consider 4096-bit for enhanced security at a performance cost:
+- **Use 3072-bit RSA keys or larger**: 2048-bit is the enforced minimum (smaller keys are rejected). The `serilog-encrypt generate` CLI defaults to 3072-bit; the `CryptographicUtils.GenerateRsaKeyPair` API defaults to 2048-bit, so pass a larger `keySize` explicitly when calling it. Consider 4096-bit for enhanced security at a performance cost:
   ```bash
   serilog-encrypt generate --output ./keys --key-size 4096
   ```
@@ -127,7 +127,9 @@ This library uses the .NET cryptographic libraries (`System.Security.Cryptograph
 - **SHA-256**: For hashing the session header into the per-frame associated data
 
 We monitor dependencies through:
-- GitHub Dependabot (automated PRs for dependency updates)
+- GitHub Dependabot alerts and security updates (vulnerability fixes are proposed as soon as they are available)
+- GitHub Dependabot version updates (monthly, minor/patch grouped, with a 7-day release cooldown to avoid adopting compromised releases before they are pulled)
+- GitHub Actions pinned to full commit SHAs
 - CodeQL analysis (static security scanning)
 - Regular security audits of direct dependencies
 
