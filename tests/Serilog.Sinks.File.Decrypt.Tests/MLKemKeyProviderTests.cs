@@ -18,16 +18,10 @@ public sealed class MLKemKeyProviderTests
         Pqc.RequireOrSkip();
         using MLKem key = PqcKeys.Import(PqcPublicKeyFixtures.MLKem768Private);
 
-        PqcKeys
-            .ExportPrivatePem(key)
-            .ReplaceLineEndings("\n")
-            .Trim()
-            .ShouldBe(PqcPublicKeyFixtures.MLKem768Private.Trim());
-        PqcKeys
-            .ExportPublicPem(key)
-            .ReplaceLineEndings("\n")
-            .Trim()
-            .ShouldBe(PqcPublicKeyFixtures.MLKem768Public.Trim());
+        ComparablePem(PqcKeys.ExportPrivatePem(key))
+            .ShouldBe(ComparablePem(PqcPublicKeyFixtures.MLKem768Private));
+        ComparablePem(PqcKeys.ExportPublicPem(key))
+            .ShouldBe(ComparablePem(PqcPublicKeyFixtures.MLKem768Public));
     }
 
     [Fact]
@@ -36,16 +30,10 @@ public sealed class MLKemKeyProviderTests
         Pqc.RequireOrSkip();
         using MLKem key = PqcKeys.Import(PqcPublicKeyFixtures.MLKem1024Private);
 
-        PqcKeys
-            .ExportPrivatePem(key)
-            .ReplaceLineEndings("\n")
-            .Trim()
-            .ShouldBe(PqcPublicKeyFixtures.MLKem1024Private.Trim());
-        PqcKeys
-            .ExportPublicPem(key)
-            .ReplaceLineEndings("\n")
-            .Trim()
-            .ShouldBe(PqcPublicKeyFixtures.MLKem1024Public.Trim());
+        ComparablePem(PqcKeys.ExportPrivatePem(key))
+            .ShouldBe(ComparablePem(PqcPublicKeyFixtures.MLKem1024Private));
+        ComparablePem(PqcKeys.ExportPublicPem(key))
+            .ShouldBe(ComparablePem(PqcPublicKeyFixtures.MLKem1024Public));
     }
 
     [Fact]
@@ -115,6 +103,10 @@ public sealed class MLKemKeyProviderTests
                     : PqcPublicKeyFixtures.MLKem1024SharedSecretHex
             );
     }
+
+    // The fixtures are raw string literals, which take the source file's line endings: CRLF in a
+    // Windows working tree, LF in git and on Linux. Compare both sides with LF line endings.
+    private static string ComparablePem(string pem) => pem.ReplaceLineEndings("\n").Trim();
 
     // ---------------------------------------------------------------------
     // Provider behavior
