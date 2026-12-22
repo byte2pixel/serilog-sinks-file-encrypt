@@ -90,5 +90,5 @@ Before writing any code:
 - Publishing happens on GitHub Release via `publish.yaml` → `dotnet make publish`.
 - Versions come from MinVer git tags — never hand-edit version numbers.
 - Update `CHANGELOG.md` for user-visible changes; per-package docs live in `resources/nuget/`.
-- Stable releases move each packable project's `PublicAPI.Unshipped.txt` entries into
-  `PublicAPI.Shipped.txt` in the release commit (see the release skill).
+- Stable releases move each library project's (Core, Encrypt, Decrypt) `PublicAPI.Unshipped.txt`
+  entries into `PublicAPI.Shipped.txt` in the release commit (see the release skill).
