@@ -9,8 +9,8 @@ namespace Serilog.Sinks.File.Encrypt.Cli.Infrastructure;
 /// <param name="builder">The service collection builder.</param>
 public class TypeRegistrar(IServiceCollection builder) : ITypeRegistrar
 {
-    private readonly IServiceCollection _builder =
-        builder ?? throw new ArgumentNullException(nameof(builder));
+    private readonly IServiceCollection _builder = builder
+        ?? throw new ArgumentNullException(nameof(builder));
 
     /// <summary>
     /// Builds the type resolver.

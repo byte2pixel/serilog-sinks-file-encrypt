@@ -201,7 +201,7 @@ public sealed class LogReader : IDisposable
             // prefix would otherwise be. Only meaningful within a v2 session; in a v1 session
             // the value falls through to the length validation below and is treated as corruption.
             if (
-                _context.Version == EncryptionConstants.FormatVersionV2
+                _context.Profile is { HasSeal: true }
                 && messageLength == EncryptionConstants.SealMarkerDetection
             )
             {
@@ -323,7 +323,7 @@ public sealed class LogReader : IDisposable
     private void DecryptFrame(byte[] encryptedMessage, int ciphertextLength, byte[] plaintext)
     {
         using var aes = new AesGcm(_context.SessionKey, EncryptionConstants.TagLength);
-        if (_context.Version == EncryptionConstants.FormatVersionV2)
+        if (_context.Profile is { BindsAssociatedData: true })
         {
             Span<byte> aad = stackalloc byte[EncryptionConstants.AadLength];
             BuildAad(aad, _context.FrameSequence, EncryptionConstants.FrameTypeData);
@@ -491,11 +491,11 @@ public sealed class LogReader : IDisposable
             return;
         }
 
-        SealStatus status = _context.Version switch
+        SealStatus status = SealStatus.NotApplicable;
+        if (_context.Profile is { HasSeal: true })
         {
-            EncryptionConstants.FormatVersionV1 => SealStatus.NotApplicable,
-            _ => _context.SealSeen ? _context.SealStatus : SealStatus.Unsealed,
-        };
+            status = _context.SealSeen ? _context.SealStatus : SealStatus.Unsealed;
+        }
 
         var session = new SessionResult
         {
@@ -627,13 +627,7 @@ public sealed class LogReader : IDisposable
         await _input.ReadExactlyAsync(version, cancellationToken);
         try
         {
-            if (
-                version[0]
-                is not (EncryptionConstants.FormatVersionV1 or EncryptionConstants.FormatVersionV2)
-            )
-            {
-                throw new NotSupportedException($"Unsupported encryption version: {version[0]}");
-            }
+            // An unknown version has no format profile, so SessionReader rejects it before reading the key.
             var sessionReader = new SessionReader();
             ReplaceContext(
                 await sessionReader.ReadSessionAsync(

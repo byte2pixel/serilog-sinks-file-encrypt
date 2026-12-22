@@ -54,5 +54,8 @@ values from memory.
   the change belongs elsewhere.
 - Encrypt and Decrypt both depend only on Core; never reference one from the other.
 - Writers (`src/Serilog.Sinks.File.Encrypt/Writers/`) and readers
-  (`src/Serilog.Sinks.File.Decrypt/Readers/`) mirror each other (session/header/frame). A
-  change on one side almost always needs a symmetric change and tests on the other.
+  (`src/Serilog.Sinks.File.Decrypt/Readers/`) mirror each other (session/frame). The header
+  layer lives in Core `KeyProtection/`: `IKeyProtectionWriter` and `IKeyProtectionReader`, with
+  `RsaOaepKeyWriter` and `RsaOaepKeyReader` as the v1/v2 suite. Per-version rules (associated
+  data, seal, key-protection suite) live in `FormatProfile` (Core `Models/`), looked up from the
+  version byte. A change on one side almost always needs a symmetric change and tests on the other.

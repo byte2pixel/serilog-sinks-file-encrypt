@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using Serilog.Sinks.File.Encrypt.KeyProtection;
 using Serilog.Sinks.File.Encrypt.Models;
 
 namespace Serilog.Sinks.File.Encrypt;
@@ -16,14 +17,15 @@ public sealed class LogWriter : Stream
     private readonly SessionWriter _writer;
 
     /// <summary>
-    /// Reusable buffer for AES key
+    /// The session's AES key, set when the session header is written and zeroed on dispose.
     /// </summary>
-    private readonly byte[] _aesKey = new byte[EncryptionConstants.SessionKeyLength];
+    private byte[] _aesKey = [];
 
     /// <summary>
-    /// Reusable buffer for nonce
+    /// The session's nonce, set when the session header is written and advanced per frame.
+    /// Zeroed on dispose.
     /// </summary>
-    private readonly byte[] _nonce = new byte[EncryptionConstants.NonceLength];
+    private byte[] _nonce = [];
 
     /// <summary>
     /// Reserved nonce for the end-of-log seal record: the initial session nonce with its
@@ -50,7 +52,6 @@ public sealed class LogWriter : Stream
     /// </summary>
     private AesGcm? _aesGcm;
 
-    private bool _sessionHeaderWritten;
     private bool _disposed;
 
     /// <summary>
@@ -64,7 +65,7 @@ public sealed class LogWriter : Stream
         ArgumentNullException.ThrowIfNull(inner);
         ArgumentNullException.ThrowIfNull(options);
         _inner = inner;
-        _writer = new SessionWriter(new HeaderWriter(options), options.KeyId);
+        _writer = new SessionWriter(new RsaOaepKeyWriter(options.Rsa), options.KeyId);
     }
 
     /// <summary>
@@ -96,20 +97,8 @@ public sealed class LogWriter : Stream
             return;
         }
 
+        // The session header is written once, when the session starts.
         _aesGcm ??= StartNewSession();
-
-        // Write session header only once per session; its SHA-256 hash becomes the
-        // session-binding prefix of every record's associated data.
-        if (!_sessionHeaderWritten)
-        {
-            _writer.WriteHeader(
-                _inner,
-                _aesKey,
-                _nonce,
-                _aad.AsSpan(0, EncryptionConstants.HeaderHashLength)
-            );
-            _sessionHeaderWritten = true;
-        }
 
         int plaintextLength = buffer.Length;
         int encryptedPayloadLength = plaintextLength + EncryptionConstants.TagLength;
@@ -157,11 +146,17 @@ public sealed class LogWriter : Stream
         }
     }
 
+    /// <summary>
+    /// Starts a session: the session step creates the key and nonce, writes the header that protects
+    /// them, and returns the secrets. The header hash it reports becomes the session-binding prefix of
+    /// every record's associated data.
+    /// </summary>
     private AesGcm StartNewSession()
     {
-        // Generate random values directly into reusable buffers (no allocation)
-        RandomNumberGenerator.Fill(_aesKey);
-        RandomNumberGenerator.Fill(_nonce);
+        (_aesKey, _nonce) = _writer.WriteHeader(
+            _inner,
+            _aad.AsSpan(0, EncryptionConstants.HeaderHashLength)
+        );
 
         // Reserve the nonce just below the initial counter for the seal record. Data frames
         // count upward from the initial nonce, so this value is never reused for a frame
@@ -182,7 +177,7 @@ public sealed class LogWriter : Stream
     /// </summary>
     private void WriteSeal()
     {
-        if (!_sessionHeaderWritten || _aesGcm is null)
+        if (_aesGcm is null)
         {
             return;
         }

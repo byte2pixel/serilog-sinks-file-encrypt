@@ -22,9 +22,12 @@ user that a bump is truly unavoidable (many changes fit inside the current forma
 3. **Constants**: add `FormatVersionV<N+1>` to `EncryptionConstants.cs`, point
    `CurrentFormatVersion` at it, add any new lengths/markers as named constants with XML
    docs explaining the invariant (existing constants show the expected style).
-4. **Writer**: emit only the new version. Keep `Writers/` and `Readers/` symmetric.
-5. **Reader**: dispatch on the header version byte; every prior version keeps working —
-   never delete or alter old-version read paths.
+4. **Writer**: emit only the new version. Keep `Writers/` and `Readers/` symmetric. If the
+   new version uses a different key-protection suite, add an `IKeyProtectionWriter` and
+   `IKeyProtectionReader` pair in Core `KeyProtection/`.
+5. **Reader**: add a `FormatProfile` entry in Core `Models/FormatProfile.cs` and map its version
+   byte in `TryFor`, which is the only place a version is looked up; every prior version keeps
+   working — never delete or alter old-version read paths.
 6. **Tests**: byte-exact fixture tests for the frozen vN set; integrity/tamper tests for the
    new version (model on `V2IntegrityTests.cs`); seal/truncation semantics on net10.0.
    Run the `verify-v1-compat` skill — v1 must still pass untouched.

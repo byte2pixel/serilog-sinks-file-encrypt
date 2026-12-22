@@ -269,8 +269,7 @@ public sealed class DecryptCommand(
                 ? ErrorHandlingMode.ThrowException
                 : ErrorHandlingMode.Skip;
 
-            string auditLog =
-                settings.AuditLogPath
+            string auditLog = settings.AuditLogPath
                 ?? Path.Join(Path.GetTempPath(), Path.GetRandomFileName() + ".log");
             writer.Info($"[dim]Audit log:[/] {auditLog}");
             _logger = new LoggerConfiguration()
