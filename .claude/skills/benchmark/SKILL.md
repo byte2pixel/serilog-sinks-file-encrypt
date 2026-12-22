@@ -32,5 +32,4 @@ Always `-c Release`; Debug numbers are meaningless. Results and reports land in
 - The README's benchmark tables are refreshed from idle-machine runs (see commit `a54897c`)
   — never update them from a noisy run, and only update them when asked.
 - A full suite takes several minutes; run it in the background and check the output file.
-- The project targets net10.0, so `dotnet run` needs `-f net10.0` to
-  pick a framework — state which one the numbers came from.
+- The project targets net10.0 only; state the .NET SDK version the numbers came from (`dotnet --version`).

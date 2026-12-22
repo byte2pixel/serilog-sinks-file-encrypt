@@ -38,7 +38,7 @@ still decrypts them byte-exact.
    This runs `V1Fixtures_DecryptByteExact_ReportNotApplicable` in `V2IntegrityTests.cs`,
    which decrypts every fixture and compares against its `.expected.txt` byte-for-byte.
 
-4. Report all three results explicitly. Pass = empty, empty, all tests green on both TFMs.
+4. Report all three results explicitly. Pass = empty, empty, all tests green on net10.0.
 
 ## If something fails
 
