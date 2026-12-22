@@ -161,6 +161,22 @@ public sealed class HybridKeyTests
     }
 
     [Fact]
+    public void FromPem_RejectsAP256BlockWithTrailingBytes()
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        using MLKem mlKem = MLKem.GenerateKey(MLKemAlgorithm.MLKem768);
+        using ECDiffieHellman ecdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        string keyText =
+            PqcKeys.ExportPublicPem(mlKem)
+            + "\n"
+            + PemEncoding.WriteString("PUBLIC KEY", [.. ecdh.ExportSubjectPublicKeyInfo(), 0x00]);
+
+        Should
+            .Throw<CryptographicException>(() => EncryptionKey.FromPem(keyText))
+            .Message.ShouldContain("trailing data");
+    }
+
+    [Fact]
     public void HybridKey_AllowsKeyIdsUpTo255Bytes()
     {
         Pqc.RequireOrSkip(Hybrid);

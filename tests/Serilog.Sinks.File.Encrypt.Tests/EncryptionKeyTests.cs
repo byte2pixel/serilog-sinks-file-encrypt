@@ -140,6 +140,15 @@ public sealed class EncryptionKeyTests
     }
 
     [Fact]
+    public void EncryptionKey_FromPem_PublicKeyBlockThatIsNotDer_ThrowsCryptographicException()
+    {
+        // A SEQUENCE that declares 5 content bytes but holds 1.
+        string keyText = PemEncoding.WriteString("PUBLIC KEY", [0x30, 0x05, 0x02]);
+
+        Should.Throw<CryptographicException>(() => EncryptionKey.FromPem(keyText));
+    }
+
+    [Fact]
     public void EncryptionKey_FromRsa_TooSmall_Throws()
     {
         using RSA small = RSA.Create(1024);

@@ -22,6 +22,24 @@ public static class PqcKeys
 #pragma warning restore SYSLIB5006
     }
 
+    /// <summary>
+    /// Passphrase encryption for test keys: the library's AES-256-CBC and SHA-256 with few iterations,
+    /// so tests stay fast.
+    /// </summary>
+    public static readonly PbeParameters FastPbe = new(
+        PbeEncryptionAlgorithm.Aes256Cbc,
+        HashAlgorithmName.SHA256,
+        iterationCount: 1000
+    );
+
+    /// <summary>Exports the key's PKCS#8 private key as PEM encrypted with <see cref="FastPbe"/>.</summary>
+    public static string ExportEncryptedPrivatePem(MLKem key, string passphrase)
+    {
+#pragma warning disable SYSLIB5006
+        return key.ExportEncryptedPkcs8PrivateKeyPem(passphrase, FastPbe);
+#pragma warning restore SYSLIB5006
+    }
+
     /// <summary>Exports the key's SubjectPublicKeyInfo as PEM.</summary>
     public static string ExportPublicPem(MLKem key)
     {

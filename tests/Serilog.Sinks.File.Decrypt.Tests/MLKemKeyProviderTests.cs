@@ -53,6 +53,23 @@ public sealed class MLKemKeyProviderTests
     }
 
     [Fact]
+    public void EncryptedMLKem512Key_IsRejected_AsUnsupported()
+    {
+        Pqc.RequireOrSkip();
+        string private512;
+        using (MLKem key = MLKem.GenerateKey(MLKemAlgorithm.MLKem512))
+        {
+            private512 = PqcKeys.ExportEncryptedPrivatePem(key, Passphrase);
+        }
+
+        CryptographicException ex = Should.Throw<CryptographicException>(() =>
+            new LocalKeyProvider("id", private512, Passphrase)
+        );
+        ex.Message.ShouldContain("'id'");
+        ex.Message.ShouldContain("ML-KEM-512");
+    }
+
+    [Fact]
     public void EmptyKeyList_IsRejected()
     {
         // An empty collection expression would bind to the Dictionary overload, so pass the

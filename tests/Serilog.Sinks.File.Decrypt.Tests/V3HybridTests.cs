@@ -315,6 +315,76 @@ public sealed class V3HybridTests
         ex.Message.ShouldContain("ML-KEM-768 key first");
     }
 
+    // Encrypted blocks hide their algorithms until they are decrypted, so the check after
+    // decryption is the only guard here; unencrypted key text is checked by its OIDs first.
+    [Theory]
+    [InlineData("ML-KEM-1024 + P-256")]
+    [InlineData("ML-KEM-768 + P-384")]
+    public void LocalKeyProvider_RejectsEncryptedBlocksOfOtherAlgorithms_NamingTheKeyId(
+        string layout
+    )
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        const string Passphrase = "correct horse";
+        using MLKem mlKem = MLKem.GenerateKey(
+            layout.StartsWith("ML-KEM-1024", StringComparison.Ordinal)
+                ? MLKemAlgorithm.MLKem1024
+                : MLKemAlgorithm.MLKem768
+        );
+        using ECDiffieHellman ecdh = ECDiffieHellman.Create(
+            layout.EndsWith("P-384", StringComparison.Ordinal)
+                ? ECCurve.NamedCurves.nistP384
+                : ECCurve.NamedCurves.nistP256
+        );
+        string keyText =
+            PqcKeys.ExportEncryptedPrivatePem(mlKem, Passphrase)
+            + "\n"
+            + ecdh.ExportEncryptedPkcs8PrivateKeyPem(Passphrase, PqcKeys.FastPbe);
+
+        CryptographicException ex = Should.Throw<CryptographicException>(() =>
+            new LocalKeyProvider("rotated", keyText, Passphrase)
+        );
+        ex.Message.ShouldContain("'rotated'");
+        ex.Message.ShouldContain("ML-KEM-768 key followed by a P-256");
+    }
+
+    [Fact]
+    public void LocalKeyProvider_RejectsAP256BlockWithTrailingBytes_NamingTheKeyId()
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        using MLKem mlKem = MLKem.GenerateKey(MLKemAlgorithm.MLKem768);
+        using ECDiffieHellman ecdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        string keyText =
+            PqcKeys.ExportPrivatePem(mlKem)
+            + "\n"
+            + PemEncoding.WriteString("PRIVATE KEY", [.. ecdh.ExportPkcs8PrivateKey(), 0x00]);
+
+        CryptographicException ex = Should.Throw<CryptographicException>(() =>
+            new LocalKeyProvider("id", keyText)
+        );
+        ex.Message.ShouldContain("'id'");
+        ex.Message.ShouldContain("trailing data");
+    }
+
+    // The key-text detection that recognizes hybrid keys also reads RSA keys in these standard
+    // forms, which must keep loading as RSA and writing v2.
+    [Fact]
+    public async Task RsaKeysInSubjectPublicKeyInfoAndPkcs8Pem_StillWriteAndReadAsRsa()
+    {
+        using RSA rsa = RSA.Create(3072);
+        EncryptionKey publicKey = EncryptionKey.FromPem(rsa.ExportSubjectPublicKeyInfoPem());
+        publicKey.Algorithm.ShouldBe(KeyAlgorithm.Rsa);
+
+        byte[] log = WriteLog(publicKey, "rsa", _messages);
+        using LocalKeyProvider keys = new("rsa", rsa.ExportPkcs8PrivateKeyPem());
+        (string text, DecryptionResult result) = await DecryptAsync(log, keys);
+
+        text.ShouldBe(string.Concat(_messages));
+        SessionResult session = result.Sessions.ShouldHaveSingleItem();
+        session.FormatVersion.ShouldBe(EncryptionConstants.FormatVersionV2);
+        session.KeyAlgorithm.ShouldBe(KeyAlgorithm.Rsa);
+    }
+
     private static string[] PemBlockLabels(string keyText) =>
         [
             .. keyText
