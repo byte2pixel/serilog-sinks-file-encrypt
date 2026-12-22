@@ -67,7 +67,12 @@ public sealed class MLKemKeyProviderTests
     [Fact]
     public void EmptyKeyList_IsRejected()
     {
-        Should.Throw<ArgumentException>(() => new LocalKeyProvider([], null));
+        // An empty collection expression would bind to the Dictionary overload, so pass the
+        // IEnumerable type explicitly to reach the key-pairs constructor.
+        ArgumentException ex = Should.Throw<ArgumentException>(() =>
+            new LocalKeyProvider(Array.Empty<KeyValuePair<string, string>>(), null)
+        );
+        ex.ParamName.ShouldBe("keys");
     }
 
     [Fact]
