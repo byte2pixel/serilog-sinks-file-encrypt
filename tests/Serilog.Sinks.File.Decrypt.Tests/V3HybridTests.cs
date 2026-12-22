@@ -211,6 +211,36 @@ public sealed class V3HybridTests
         result.FailedHeaders.ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData(0)] // the first byte of the ML-KEM-768 ciphertext
+    [InlineData(544)]
+    [InlineData(1087)] // its last byte, just before the ephemeral point
+    public async Task AnAlteredMLKemCiphertext_FailsTheKeyCheck_AtTheHeader(int ciphertextOffset)
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(Hybrid);
+        byte[] log = WriteLog(EncryptionKey.FromPem(publicKey), "", _messages);
+        log[16 + ciphertextOffset] ^= 0x01;
+        using LocalKeyProvider keys = new("", privateKey);
+
+        // ML-KEM's implicit rejection turns an altered ciphertext into an unrelated secret instead of
+        // an error, and the key schedule also hashes every header byte, so either one alone makes the
+        // header's key check fail; this test fails only if both are lost.
+        CryptographicException ex = await Should.ThrowAsync<CryptographicException>(async () =>
+            await DecryptAsync(log, keys)
+        );
+        ex.Message.ShouldContain("key check");
+
+        (string text, DecryptionResult result) = await DecryptAsync(
+            log,
+            keys,
+            ErrorHandlingMode.Skip
+        );
+        text.ShouldBeEmpty();
+        result.FailedHeaders.ShouldBe(1);
+        result.FailedMessages.ShouldBe(0, "the alteration is caught at the header, not on a frame");
+    }
+
     [Fact]
     public void HeaderWithAnEmptyKeyId_Is1185Bytes()
     {

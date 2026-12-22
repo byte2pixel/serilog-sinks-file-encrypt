@@ -334,7 +334,10 @@ public static class CryptographicUtils
     /// standard encodings (and each encrypted with the passphrase when one is given), so standard tools
     /// can read either block.
     /// </summary>
-    /// <param name="algorithm">The key algorithm. ML-KEM keys write the v3 format; RSA keys write v2.</param>
+    /// <param name="algorithm">
+    /// The key algorithm. ML-KEM and hybrid keys write the v3 format; RSA keys write v2. For new keys,
+    /// <see cref="KeyAlgorithm.MLKem768WithECDiffieHellmanP256"/> is the recommended choice.
+    /// </param>
     /// <param name="passphrase">
     /// When not empty, the private key is encrypted as a PKCS#8 <c>ENCRYPTED PRIVATE KEY</c> block
     /// (PBKDF2-SHA256, 600,000 iterations, AES-256-CBC). Keep a private key on disk encrypted.

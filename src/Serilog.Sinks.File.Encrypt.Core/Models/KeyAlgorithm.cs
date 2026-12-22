@@ -13,7 +13,8 @@ public enum KeyAlgorithm
 
     /// <summary>
     /// ML-KEM-768 (FIPS 203, NIST category 3) key encapsulation, written in the v3 format.
-    /// This is the general-purpose post-quantum choice.
+    /// Use it where a policy asks for ML-KEM alone; otherwise prefer
+    /// <see cref="MLKem768WithECDiffieHellmanP256"/>.
     /// </summary>
     MLKem768 = 1,
 
@@ -27,7 +28,8 @@ public enum KeyAlgorithm
     /// Hybrid ML-KEM-768 and ECDH on P-256, joined as the IETF composite ML-KEM algorithm
     /// MLKEM768-ECDH-P256-SHA3-256, written in the v3 format. A session stays confidential while
     /// either algorithm holds, so a flaw found later in ML-KEM alone does not expose the logs.
-    /// Key files hold two PEM blocks: the ML-KEM-768 key, then the P-256 key.
+    /// This is the recommended algorithm for new keys. Key files hold two PEM blocks: the
+    /// ML-KEM-768 key, then the P-256 key.
     /// </summary>
     MLKem768WithECDiffieHellmanP256 = 3,
 }

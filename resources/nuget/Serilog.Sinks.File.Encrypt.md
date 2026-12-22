@@ -213,7 +213,7 @@ app.Run();
 
 ### Encryption Hook
 ```csharp
-// publicKey — RSA public key in XML or PEM format
+// publicKey — RSA public key in XML or PEM format, or an ML-KEM or hybrid public key PEM
 // keyId     — optional identifier embedded in every session header (max 32 bytes UTF-8); default ""
 new EncryptHooks(string publicKey, string keyId = "")
 
@@ -222,9 +222,9 @@ new EncryptHooks(string publicKey, string keyId = "")
 new EncryptHooks(EncryptionKey key, string keyId = "")
 ```
 
-`EncryptHooks(string)` detects an ML-KEM PEM and switches to the v3 format on its own. Generate a quantum-resistant pair with `CryptographicUtils.GenerateKeyPair(KeyAlgorithm.MLKem768)` (or `MLKem1024`), and check `CryptographicUtils.IsAlgorithmSupported(KeyAlgorithm.MLKem768)` first: on a platform without ML-KEM, construction throws `PlatformNotSupportedException`. A v3 key id may be up to 255 bytes; RSA keys keep the 32-byte limit.
+`EncryptHooks(string)` detects an ML-KEM or hybrid PEM and switches to the v3 format on its own. Generate a quantum-resistant pair with `CryptographicUtils.GenerateKeyPair(KeyAlgorithm.MLKem768WithECDiffieHellmanP256)`, the recommended hybrid key described below (pure `MLKem768` and `MLKem1024` keys are also available), and check `CryptographicUtils.IsAlgorithmSupported` for the algorithm first: on a platform without ML-KEM, construction throws `PlatformNotSupportedException`. A v3 key id may be up to 255 bytes; RSA keys keep the 32-byte limit.
 
-`KeyAlgorithm.MLKem768WithECDiffieHellmanP256` is a hybrid key: ML-KEM-768 and an elliptic-curve P-256 key together, so a session stays confidential while either algorithm holds. It is the IETF composite KEM MLKEM768-ECDH-P256-SHA3-256. `GenerateKeyPair` writes it as two standard PEM blocks per file, the ML-KEM-768 key first and the P-256 key second, and `EncryptHooks(string)` recognizes that text. Any other mix of ML-KEM and elliptic-curve blocks is rejected at construction with `NotSupportedException`.
+`KeyAlgorithm.MLKem768WithECDiffieHellmanP256` is a hybrid key and the recommended choice for new keys: ML-KEM-768 and an elliptic-curve P-256 key together, so a session stays confidential while either algorithm holds. It is the IETF composite KEM MLKEM768-ECDH-P256-SHA3-256. `GenerateKeyPair` writes it as two standard PEM blocks per file, the ML-KEM-768 key first and the P-256 key second, and `EncryptHooks(string)` recognizes that text. Any other mix of ML-KEM and elliptic-curve blocks is rejected at construction with `NotSupportedException`.
 
 ### On-disk format (v2 and v3)
 

@@ -39,6 +39,10 @@ written by the commit that added the folder. All follow the same rules. Full pol
 New fixtures for the **current** format are fine — generate them with the current writer and
 commit them alongside an `.expected.txt`, following the v1 folder's naming pattern.
 
+`tests/Serilog.Sinks.File.Encrypt.Tests/Vectors/` holds hybrid-suite known-answer vectors made by
+other implementations (`CompositeKemTests.cs`). They are frozen the same way: never regenerate
+or edit them, and add a new file for new vectors.
+
 ## Running tests
 
 - Full pipeline (what CI runs): `dotnet make Test`.
