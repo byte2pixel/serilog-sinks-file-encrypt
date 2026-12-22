@@ -10,11 +10,27 @@ public sealed class HybridKeyTests
     private const string P256Oid = "1.2.840.10045.3.1.7";
 
     [Fact]
-    public void IsAlgorithmSupported_Hybrid_NeedsMLKemAndSha3()
+    public void IsAlgorithmSupported_Hybrid_IsTrue_OnlyWhereAHybridSessionCanBeWritten()
     {
-        CryptographicUtils
-            .IsAlgorithmSupported(Hybrid)
-            .ShouldBe(MLKem.IsSupported && SHA3_256.IsSupported);
+        if (!CryptographicUtils.IsAlgorithmSupported(Hybrid))
+        {
+            Should.Throw<PlatformNotSupportedException>(() =>
+                CryptographicUtils.GenerateKeyPair(Hybrid)
+            );
+            return;
+        }
+
+        // Writing a session runs every primitive the suite needs: ML-KEM-768 and P-256 to
+        // encapsulate, and SHA3-256 to combine the two secrets.
+        CryptographicUtils.IsAlgorithmSupported(KeyAlgorithm.MLKem768).ShouldBeTrue();
+        (string publicKey, _) = CryptographicUtils.GenerateKeyPair(Hybrid);
+        MemoryStream file = new();
+        using (LogWriter writer = new(file, EncryptionKey.FromPem(publicKey)))
+        {
+            writer.Write("x\n"u8);
+        }
+
+        file.ToArray()[9..11].ShouldBe(new byte[] { 0x02, 0x01 }, "the header's suite id");
     }
 
     [Fact]
