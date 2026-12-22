@@ -35,8 +35,14 @@ resources/nuget/                    # Per-package NuGet readme files
 - **The Encrypt/Decrypt split is deliberate**: sink consumers never pull in decryption code.
   Both depend only on Core; never add a reference between Encrypt and Decrypt.
 - **Core has zero external dependencies** — keep it that way.
-- **`tests/Serilog.Sinks.File.Decrypt.Tests/Fixtures/v1/` is frozen**: never regenerate or
-  modify these files; they are the v1 backward-compatibility gate (see the README there).
+- **`tests/Serilog.Sinks.File.Decrypt.Tests/Fixtures/v1/` and `Fixtures/v2/` are frozen**: never
+  regenerate or modify these files; they are the v1 and v2 backward-compatibility gates (see
+  the README in each folder).
+- **Public API is baselined per library project (Core, Encrypt, Decrypt; not the CLI)**: `PublicAPI.Shipped.txt` holds the released
+  surface and `PublicAPI.Unshipped.txt` the surface added since the last release. New public
+  members go in Unshipped; editing or removing a Shipped line is a breaking change and must
+  not be suppressed. A deliberate removal is recorded as `*REMOVED*` in Unshipped and the
+  Shipped line stays. See `.claude/rules/packaging-release.md`.
 - **Examples are intentionally excluded from the build pipeline** so their dependencies'
   advisories can't fail CI — don't "fix" that.
 
@@ -84,3 +90,5 @@ Before writing any code:
 - Publishing happens on GitHub Release via `publish.yaml` → `dotnet make publish`.
 - Versions come from MinVer git tags — never hand-edit version numbers.
 - Update `CHANGELOG.md` for user-visible changes; per-package docs live in `resources/nuget/`.
+- Stable releases move each library project's (Core, Encrypt, Decrypt) `PublicAPI.Unshipped.txt`
+  entries into `PublicAPI.Shipped.txt` in the release commit (see the release skill).

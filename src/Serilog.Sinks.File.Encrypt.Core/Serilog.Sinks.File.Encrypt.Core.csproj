@@ -12,4 +12,9 @@
     <InternalsVisibleTo Include="Serilog.Sinks.File.Decrypt.Tests" />
     <InternalsVisibleTo Include="Serilog.Sinks.File.Tests.Shared" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
 </Project>

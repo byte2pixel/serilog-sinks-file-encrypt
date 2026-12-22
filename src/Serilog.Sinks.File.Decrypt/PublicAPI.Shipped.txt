@@ -1,0 +1,94 @@
+#nullable enable
+override Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.Equals(object? obj) -> bool
+override Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.GetHashCode() -> int
+override Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.ToString() -> string!
+override Serilog.Sinks.File.Decrypt.Models.SessionResult.Equals(object? obj) -> bool
+override Serilog.Sinks.File.Decrypt.Models.SessionResult.GetHashCode() -> int
+override Serilog.Sinks.File.Decrypt.Models.SessionResult.ToString() -> string!
+Serilog.Sinks.File.Decrypt.DecryptionUtils
+Serilog.Sinks.File.Decrypt.Interfaces.IKeyProvider
+Serilog.Sinks.File.Decrypt.Interfaces.IKeyProvider.DecryptAsync(string! keyId, System.ReadOnlyMemory<byte> cipherText, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]!>!
+Serilog.Sinks.File.Decrypt.Interfaces.IKeyProvider.GetKeySizeAsync(string! keyId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+Serilog.Sinks.File.Decrypt.LocalKeyProvider
+Serilog.Sinks.File.Decrypt.LocalKeyProvider.DecryptAsync(string! keyId, System.ReadOnlyMemory<byte> cipherText, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]!>!
+Serilog.Sinks.File.Decrypt.LocalKeyProvider.Dispose() -> void
+Serilog.Sinks.File.Decrypt.LocalKeyProvider.GetKeySizeAsync(string! keyId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+Serilog.Sinks.File.Decrypt.LocalKeyProvider.LocalKeyProvider(string! keyId, string! privateKey) -> void
+Serilog.Sinks.File.Decrypt.LocalKeyProvider.LocalKeyProvider(string! keyId, string! privateKey, string? passphrase) -> void
+Serilog.Sinks.File.Decrypt.LocalKeyProvider.LocalKeyProvider(System.Collections.Generic.Dictionary<string!, string!>! keyMap) -> void
+Serilog.Sinks.File.Decrypt.LocalKeyProvider.LocalKeyProvider(System.Collections.Generic.Dictionary<string!, string!>! keyMap, string? passphrase) -> void
+Serilog.Sinks.File.Decrypt.LogReader
+Serilog.Sinks.File.Decrypt.LogReader.DecryptToStreamAsync(System.IO.Stream! output, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Serilog.Sinks.File.Decrypt.Models.DecryptionResult!>!
+Serilog.Sinks.File.Decrypt.LogReader.Dispose() -> void
+Serilog.Sinks.File.Decrypt.LogReader.LogReader(System.IO.Stream! input, Serilog.Sinks.File.Decrypt.Models.DecryptionOptions! options, Serilog.ILogger? logger = null) -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext.Clear() -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext.DecryptionContext(byte[]! nonce, byte[]! sessionKey, byte version = 0, byte[]? headerHash = null, byte[]? sealNonce = null, string! keyId = "") -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext.HasKeys.get -> bool
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext.HeaderHash.get -> byte[]!
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext.KeyId.get -> string!
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext.Nonce.get -> byte[]!
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext.SealNonce.get -> byte[]!
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext.SessionKey.get -> byte[]!
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext.Version.get -> byte
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.<Clone>$() -> Serilog.Sinks.File.Decrypt.Models.DecryptionOptions!
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.DecryptionOptions() -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.Equals(Serilog.Sinks.File.Decrypt.Models.DecryptionOptions? other) -> bool
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.ErrorHandlingMode.get -> Serilog.Sinks.File.Decrypt.Models.ErrorHandlingMode
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.ErrorHandlingMode.init -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.KeyProvider.get -> Serilog.Sinks.File.Decrypt.Interfaces.IKeyProvider!
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.KeyProvider.init -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.RequireSealed.get -> bool
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.RequireSealed.init -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.AllSessionsSealed.get -> bool
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.DecryptedMessages.get -> int
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.DecryptedMessages.init -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.DecryptedSessions.get -> int
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.DecryptedSessions.init -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.DecryptionResult() -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.FailedHeaders.get -> int
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.FailedHeaders.init -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.FailedMessages.get -> int
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.FailedMessages.init -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.NothingDecrypted.get -> bool
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.ResyncAttempts.get -> int
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.ResyncAttempts.init -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.Sessions.get -> System.Collections.Generic.IReadOnlyList<Serilog.Sinks.File.Decrypt.Models.SessionResult!>!
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.Sessions.init -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionResult.UnsealedSessions.get -> int
+Serilog.Sinks.File.Decrypt.Models.ErrorHandlingMode
+Serilog.Sinks.File.Decrypt.Models.ErrorHandlingMode.Skip = 0 -> Serilog.Sinks.File.Decrypt.Models.ErrorHandlingMode
+Serilog.Sinks.File.Decrypt.Models.ErrorHandlingMode.ThrowException = 1 -> Serilog.Sinks.File.Decrypt.Models.ErrorHandlingMode
+Serilog.Sinks.File.Decrypt.Models.SealStatus
+Serilog.Sinks.File.Decrypt.Models.SealStatus.NotApplicable = 0 -> Serilog.Sinks.File.Decrypt.Models.SealStatus
+Serilog.Sinks.File.Decrypt.Models.SealStatus.SealCountMismatch = 3 -> Serilog.Sinks.File.Decrypt.Models.SealStatus
+Serilog.Sinks.File.Decrypt.Models.SealStatus.Sealed = 1 -> Serilog.Sinks.File.Decrypt.Models.SealStatus
+Serilog.Sinks.File.Decrypt.Models.SealStatus.SealInvalid = 4 -> Serilog.Sinks.File.Decrypt.Models.SealStatus
+Serilog.Sinks.File.Decrypt.Models.SealStatus.Unsealed = 2 -> Serilog.Sinks.File.Decrypt.Models.SealStatus
+Serilog.Sinks.File.Decrypt.Models.SessionResult
+Serilog.Sinks.File.Decrypt.Models.SessionResult.<Clone>$() -> Serilog.Sinks.File.Decrypt.Models.SessionResult!
+Serilog.Sinks.File.Decrypt.Models.SessionResult.DeclaredFrameCount.get -> ulong?
+Serilog.Sinks.File.Decrypt.Models.SessionResult.DeclaredFrameCount.init -> void
+Serilog.Sinks.File.Decrypt.Models.SessionResult.DecryptedMessages.get -> int
+Serilog.Sinks.File.Decrypt.Models.SessionResult.DecryptedMessages.init -> void
+Serilog.Sinks.File.Decrypt.Models.SessionResult.Equals(Serilog.Sinks.File.Decrypt.Models.SessionResult? other) -> bool
+Serilog.Sinks.File.Decrypt.Models.SessionResult.FailedMessages.get -> int
+Serilog.Sinks.File.Decrypt.Models.SessionResult.FailedMessages.init -> void
+Serilog.Sinks.File.Decrypt.Models.SessionResult.FormatVersion.get -> byte
+Serilog.Sinks.File.Decrypt.Models.SessionResult.FormatVersion.init -> void
+Serilog.Sinks.File.Decrypt.Models.SessionResult.Index.get -> int
+Serilog.Sinks.File.Decrypt.Models.SessionResult.Index.init -> void
+Serilog.Sinks.File.Decrypt.Models.SessionResult.KeyId.get -> string!
+Serilog.Sinks.File.Decrypt.Models.SessionResult.KeyId.init -> void
+Serilog.Sinks.File.Decrypt.Models.SessionResult.SealStatus.get -> Serilog.Sinks.File.Decrypt.Models.SealStatus
+Serilog.Sinks.File.Decrypt.Models.SessionResult.SealStatus.init -> void
+Serilog.Sinks.File.Decrypt.Models.SessionResult.SessionResult() -> void
+static Serilog.Sinks.File.Decrypt.DecryptionUtils.DecryptLogFileAsync(string! encryptedFilePath, string! outputFilePath, Serilog.Sinks.File.Decrypt.Models.DecryptionOptions! options, Serilog.ILogger? logger = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Serilog.Sinks.File.Decrypt.Models.DecryptionResult!>!
+static Serilog.Sinks.File.Decrypt.DecryptionUtils.DecryptLogFileAsync(System.IO.Stream! inputStream, System.IO.Stream! outputStream, Serilog.Sinks.File.Decrypt.Models.DecryptionOptions! options, Serilog.ILogger? logger = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Serilog.Sinks.File.Decrypt.Models.DecryptionResult!>!
+static Serilog.Sinks.File.Decrypt.Models.DecryptionContext.Empty.get -> Serilog.Sinks.File.Decrypt.Models.DecryptionContext!
+static Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.operator !=(Serilog.Sinks.File.Decrypt.Models.DecryptionOptions? left, Serilog.Sinks.File.Decrypt.Models.DecryptionOptions? right) -> bool
+static Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.operator ==(Serilog.Sinks.File.Decrypt.Models.DecryptionOptions? left, Serilog.Sinks.File.Decrypt.Models.DecryptionOptions? right) -> bool
+static Serilog.Sinks.File.Decrypt.Models.SessionResult.operator !=(Serilog.Sinks.File.Decrypt.Models.SessionResult? left, Serilog.Sinks.File.Decrypt.Models.SessionResult? right) -> bool
+static Serilog.Sinks.File.Decrypt.Models.SessionResult.operator ==(Serilog.Sinks.File.Decrypt.Models.SessionResult? left, Serilog.Sinks.File.Decrypt.Models.SessionResult? right) -> bool

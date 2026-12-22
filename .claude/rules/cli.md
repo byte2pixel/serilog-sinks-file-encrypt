@@ -28,7 +28,9 @@ Microsoft.Extensions.DependencyInjection.
   `ValidateExamples()` is enabled — every example must remain a parseable invocation, and
   new options should come with an example.
 - Adding a command: create it in `Commands/`, register services in `AddCliServices`, add it
-  in `CommandAppConfiguration.GetConfiguration()` with description + examples, and update
-  `resources/nuget/Serilog.Sinks.File.Encrypt.Cli.md`.
+  in `CommandAppConfiguration.GetConfiguration()` with description + examples, and, if it
+  changes exit codes or the `--json` report, update the exit-code tests and the README table
+  (the CLI has no API baseline: its contract is its options, exit codes and JSON fields,
+  not its C# types), and update `resources/nuget/Serilog.Sinks.File.Encrypt.Cli.md`.
 - Console output uses Spectre.Console markup; command return values are process exit codes
   (0 = success, non-zero = failure).
