@@ -252,7 +252,7 @@ public sealed class CompositeKemTests
         private static Dictionary<string, CompositeVector> Load(string fileName)
         {
             using FileStream file = System.IO.File.OpenRead(
-                Path.Combine(AppContext.BaseDirectory, "Vectors", fileName)
+                Path.Join(AppContext.BaseDirectory, "Vectors", fileName)
             );
             using JsonDocument json = JsonDocument.Parse(file);
             return json
