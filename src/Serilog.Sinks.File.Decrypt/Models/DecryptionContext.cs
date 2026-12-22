@@ -9,7 +9,7 @@ namespace Serilog.Sinks.File.Decrypt.Models;
 /// </summary>
 /// <param name="nonce">The AES-GCM nonce for the next data frame.</param>
 /// <param name="sessionKey">The AES-GCM session key.</param>
-/// <param name="version">The on-disk format version of the session (1 or 2, 0 for <see cref="Empty"/>).</param>
+/// <param name="version">The on-disk format version of the session (1, 2 or 3; 0 for <see cref="Empty"/>).</param>
 /// <param name="headerHash">SHA-256 hash of the raw session header bytes (v2 only; empty for v1).</param>
 /// <param name="sealNonce">The reserved nonce for the end-of-log seal record (v2 only; empty for v1).</param>
 /// <param name="keyId">The key ID from the session header.</param>
@@ -33,7 +33,7 @@ public class DecryptionContext(
     public byte[] Nonce { get; } = nonce;
 
     /// <summary>
-    /// The on-disk format version of the session header (1 or 2; 0 for <see cref="Empty"/>).
+    /// The on-disk format version of the session header (1, 2 or 3; 0 for <see cref="Empty"/>).
     /// </summary>
     public byte Version { get; } = version;
 
@@ -54,6 +54,11 @@ public class DecryptionContext(
     /// The key ID from the session header.
     /// </summary>
     public string KeyId { get; } = keyId;
+
+    /// <summary>
+    /// The algorithm that protected this session's AES key.
+    /// </summary>
+    public KeyAlgorithm KeyAlgorithm { get; internal init; }
 
     /// <summary>
     /// The format profile for <see cref="Version"/>, resolved once when the session starts. Null for

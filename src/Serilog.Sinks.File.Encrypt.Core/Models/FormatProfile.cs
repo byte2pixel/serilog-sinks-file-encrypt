@@ -13,18 +13,39 @@ internal sealed class FormatProfile
     /// <summary>
     /// v1: AES-GCM frames with no associated data and no seal record.
     /// </summary>
-    public static readonly FormatProfile V1 = new(bindsAssociatedData: false, hasSeal: false);
+    public static readonly FormatProfile V1 = new(
+        bindsAssociatedData: false,
+        hasSeal: false,
+        RsaOaepKeyReader.Instance
+    );
 
     /// <summary>
     /// v2: frames bind the header hash, frame sequence and frame type, and the session can end with a seal.
     /// </summary>
-    public static readonly FormatProfile V2 = new(bindsAssociatedData: true, hasSeal: true);
+    public static readonly FormatProfile V2 = new(
+        bindsAssociatedData: true,
+        hasSeal: true,
+        RsaOaepKeyReader.Instance
+    );
 
-    private FormatProfile(bool bindsAssociatedData, bool hasSeal)
+    /// <summary>
+    /// v3: v2's frames and seal behind an ML-KEM key-protection header.
+    /// </summary>
+    public static readonly FormatProfile V3 = new(
+        bindsAssociatedData: true,
+        hasSeal: true,
+        MLKemKeyReader.Instance
+    );
+
+    private FormatProfile(
+        bool bindsAssociatedData,
+        bool hasSeal,
+        IKeyProtectionReader keyProtection
+    )
     {
         BindsAssociatedData = bindsAssociatedData;
         HasSeal = hasSeal;
-        KeyProtection = RsaOaepKeyReader.Instance;
+        KeyProtection = keyProtection;
     }
 
     /// <summary>
@@ -51,6 +72,7 @@ internal sealed class FormatProfile
         {
             EncryptionConstants.FormatVersionV1 => V1,
             EncryptionConstants.FormatVersionV2 => V2,
+            EncryptionConstants.FormatVersionV3 => V3,
             _ => null,
         };
 

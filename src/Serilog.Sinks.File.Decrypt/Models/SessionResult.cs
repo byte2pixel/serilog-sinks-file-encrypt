@@ -1,3 +1,5 @@
+using Serilog.Sinks.File.Encrypt.Models;
+
 namespace Serilog.Sinks.File.Decrypt.Models;
 
 /// <summary>
@@ -22,6 +24,12 @@ public sealed record SessionResult
     /// Empty when no key ID was configured.
     /// </summary>
     public string KeyId { get; init; } = "";
+
+    /// <summary>
+    /// The algorithm that protected the session's AES key: <see cref="KeyAlgorithm.Rsa"/> for v1 and v2
+    /// sessions, an ML-KEM algorithm for v3 sessions.
+    /// </summary>
+    public KeyAlgorithm KeyAlgorithm { get; init; }
 
     /// <summary>
     /// The end-of-log seal verification status. See <see cref="Models.SealStatus"/> for the

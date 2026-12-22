@@ -301,6 +301,80 @@ public static class CryptographicUtils
         );
     }
 
+    /// <summary>
+    /// RSA key size used by <see cref="GenerateKeyPair"/> for <see cref="KeyAlgorithm.Rsa"/>.
+    /// </summary>
+    private const int DefaultRsaKeySize = 3072;
+
+    /// <summary>
+    /// Returns whether this platform can generate and use keys of <paramref name="algorithm"/>.
+    /// RSA is always available. ML-KEM needs .NET 10 and an OS crypto library with ML-KEM:
+    /// Windows 11 24H2 or Windows Server 2025, or Linux with OpenSSL 3.5 or later. macOS is not supported.
+    /// </summary>
+    /// <param name="algorithm">The algorithm to check.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="algorithm"/> is not a defined value.</exception>
+    public static bool IsAlgorithmSupported(KeyAlgorithm algorithm) =>
+        algorithm switch
+        {
+            KeyAlgorithm.Rsa => true,
+            KeyAlgorithm.MLKem768 or KeyAlgorithm.MLKem1024 => MLKem.IsSupported,
+            _ => throw new ArgumentOutOfRangeException(nameof(algorithm), algorithm, null),
+        };
+
+    /// <summary>
+    /// Generates a key pair for <paramref name="algorithm"/> as PEM text: a SubjectPublicKeyInfo public
+    /// key for log producers and a PKCS#8 private key for readers. RSA keys are 3072 bits. ML-KEM
+    /// private keys are stored in seed form, the compact standard encoding.
+    /// </summary>
+    /// <param name="algorithm">The key algorithm. ML-KEM keys write the v3 format; RSA keys write v2.</param>
+    /// <param name="passphrase">
+    /// When not empty, the private key is encrypted as a PKCS#8 <c>ENCRYPTED PRIVATE KEY</c> block
+    /// (PBKDF2-SHA256, 600,000 iterations, AES-256-CBC). Keep a private key on disk encrypted.
+    /// </param>
+    /// <returns>The public key PEM and the private key PEM. Distribute only the public key.</returns>
+    /// <exception cref="PlatformNotSupportedException">Thrown when <see cref="IsAlgorithmSupported"/> is false for <paramref name="algorithm"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="algorithm"/> is not a defined value.</exception>
+    public static (string publicKey, string privateKey) GenerateKeyPair(
+        KeyAlgorithm algorithm = KeyAlgorithm.Rsa,
+        ReadOnlySpan<char> passphrase = default
+    )
+    {
+        if (algorithm == KeyAlgorithm.Rsa)
+        {
+            return passphrase.IsEmpty
+                ? GenerateRsaKeyPair(DefaultRsaKeySize)
+                : GenerateRsaKeyPair(DefaultRsaKeySize, KeyFormat.Pem, passphrase);
+        }
+
+        if (!IsAlgorithmSupported(algorithm))
+        {
+            throw new PlatformNotSupportedException(
+                $"{algorithm} is not supported on this platform. ML-KEM needs Windows 11 24H2 / Windows Server 2025 or Linux with OpenSSL 3.5+; macOS is not supported."
+            );
+        }
+
+        using MLKem key = MLKem.GenerateKey(
+            algorithm == KeyAlgorithm.MLKem768 ? MLKemAlgorithm.MLKem768 : MLKemAlgorithm.MLKem1024
+        );
+
+        // The PEM export methods are experimental in .NET 10 (SYSLIB5006); the key bytes they
+        // produce are pinned by tests, so a change in the encoding fails there instead of silently.
+#pragma warning disable SYSLIB5006
+        string publicKey = key.ExportSubjectPublicKeyInfoPem();
+        string privateKey = passphrase.IsEmpty
+            ? key.ExportPkcs8PrivateKeyPem()
+            : key.ExportEncryptedPkcs8PrivateKeyPem(
+                passphrase,
+                new PbeParameters(
+                    PbeEncryptionAlgorithm.Aes256Cbc,
+                    HashAlgorithmName.SHA256,
+                    iterationCount: 600_000
+                )
+            );
+#pragma warning restore SYSLIB5006
+        return (publicKey, privateKey);
+    }
+
     private static RSA CreateValidatedRsa(int keySize)
     {
         // Enforce the documented minimum up front. RSA.Create would happily create a weak

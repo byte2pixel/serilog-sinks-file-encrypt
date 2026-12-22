@@ -514,7 +514,7 @@ public sealed class V2IntegrityTests : EncryptionTestBase
     {
         byte[] data = (await CreateEncryptedStreamAsync(_messages)).ToArray();
         byte[] tampered = (byte[])data.Clone();
-        tampered[CryptographicUtils.MagicBytes.Length] = 3;
+        tampered[CryptographicUtils.MagicBytes.Length] = 4;
 
         (string text, DecryptionResult result) = await DecryptWithResultAsync(
             CreateMemoryStream(tampered)
@@ -530,12 +530,12 @@ public sealed class V2IntegrityTests : EncryptionTestBase
     {
         byte[] data = (await CreateEncryptedStreamAsync(_messages)).ToArray();
         byte[] tampered = (byte[])data.Clone();
-        tampered[CryptographicUtils.MagicBytes.Length] = 3;
+        tampered[CryptographicUtils.MagicBytes.Length] = 4;
 
         NotSupportedException ex = await Should.ThrowAsync<NotSupportedException>(async () =>
             await DecryptWithResultAsync(CreateMemoryStream(tampered), ThrowOptions)
         );
-        ex.Message.ShouldBe("Unsupported encryption version: 3");
+        ex.Message.ShouldBe("Unsupported encryption version: 4");
     }
 
     // ---------------------------------------------------------------------

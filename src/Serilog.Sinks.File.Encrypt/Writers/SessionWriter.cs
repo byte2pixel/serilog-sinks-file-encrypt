@@ -1,9 +1,7 @@
 using System.Buffers;
 using System.Security.Cryptography;
-using System.Text;
 using Serilog.Sinks.File.Encrypt.Interfaces;
 using Serilog.Sinks.File.Encrypt.KeyProtection;
-using Serilog.Sinks.File.Encrypt.Models;
 
 namespace Serilog.Sinks.File.Encrypt;
 
@@ -46,34 +44,18 @@ internal sealed class SessionWriter : ISessionWriter
             );
         }
 
-        Span<byte> keyIdBytes = Encoding.UTF8.GetBytes(_keyId);
-        if (keyIdBytes.Length > HeaderMetadata.KeyIdLength)
-        {
-            throw new InvalidOperationException(
-                $"KeyId is too long for the header format. Maximum length is 32 bytes, but was {keyIdBytes.Length} bytes."
-            );
-        }
-
-        SessionKeyMaterial session = _keyProtection.CreateSession();
+        SessionKeyMaterial session = _keyProtection.CreateSession(_keyId);
         try
         {
-            // Compose the framing header (magic bytes + version + keyId + protected key material) into
-            // one contiguous buffer so it can be written and hashed as the exact same bytes.
-            Span<byte> paddedKeyIdBytes = stackalloc byte[HeaderMetadata.KeyIdLength];
-            keyIdBytes.CopyTo(paddedKeyIdBytes);
-
-            int headerLength =
-                CryptographicUtils.MagicBytes.Length
-                + 1
-                + HeaderMetadata.KeyIdLength
-                + session.HeaderBody.Length;
+            // Compose the framing header (magic bytes + version + the suite's body) into one
+            // contiguous buffer so it can be written and hashed as the exact same bytes.
+            int headerLength = CryptographicUtils.MagicBytes.Length + 1 + session.HeaderBody.Length;
             byte[] buffer = ArrayPool<byte>.Shared.Rent(headerLength);
             try
             {
                 int written = _frameWriter.WriteHeader(
                     buffer.AsSpan(0, headerLength),
-                    EncryptionConstants.CurrentFormatVersion,
-                    paddedKeyIdBytes,
+                    _keyProtection.FormatVersion,
                     session.HeaderBody
                 );
                 output.Write(buffer, 0, written);

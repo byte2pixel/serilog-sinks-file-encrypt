@@ -126,6 +126,7 @@ This library uses the .NET cryptographic libraries (`System.Security.Cryptograph
 
 - **RSA-OAEP-SHA256**: For encrypting AES keys and nonce
 - **AES-256-GCM**: For log content encryption; in the v2 format (v6.0.0+) each record additionally authenticates 41 bytes of associated data (SHA-256 of the session header + frame sequence + record type), and each cleanly closed session ends with an authenticated seal record carrying the final frame count
+- **ML-KEM-768 / ML-KEM-1024 (FIPS 203)**: In the v3 format (v7.0.0+) an ML-KEM encapsulation key protects the session key instead of RSA-OAEP, so recorded files resist a future quantum attacker. The KEM secret is expanded with HKDF-SHA256, and a key check in the header makes a wrong key fail at the header. As with RSA, a holder of only the public key can still fabricate sessions: v3 gives confidentiality and integrity, not origin authentication
 - **SHA-256**: For hashing the session header into the per-frame associated data
 
 We monitor dependencies through:

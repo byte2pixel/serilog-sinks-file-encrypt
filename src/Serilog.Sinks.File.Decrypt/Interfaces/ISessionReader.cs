@@ -14,7 +14,8 @@ internal interface ISessionReader
     /// The session header is expected to be encrypted using RSA, and will be decrypted using the provided <see cref="IKeyProvider"/>
     /// </summary>
     /// <param name="input">The input to decrypt.</param>
-    /// <param name="keyProvider">The key provider used to decrypt the AES session key and nonce.</param>
+    /// <param name="keyProvider">The key provider for RSA sessions (v1, v2); may be null when the log has none.</param>
+    /// <param name="kemKeyProvider">The key provider for ML-KEM sessions (v3); may be null when the log has none.</param>
     /// <param name="version">The format version byte already read from the header, which determines whether v2 verification state (header hash, seal nonce) is computed.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A <see cref="DecryptionContext"/> containing the AES key, nonce for decrypting subsequent messages.</returns>
@@ -25,8 +26,9 @@ internal interface ISessionReader
     /// <exception cref="NotSupportedException">Thrown when <paramref name="version"/> has no format profile. The check runs before the key ID is read.</exception>
     internal Task<DecryptionContext> ReadSessionAsync(
         Stream input,
-        IKeyProvider keyProvider,
+        IKeyProvider? keyProvider,
         byte version,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        IKemKeyProvider? kemKeyProvider = null
     );
 }

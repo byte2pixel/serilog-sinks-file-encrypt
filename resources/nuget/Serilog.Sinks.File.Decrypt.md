@@ -227,6 +227,8 @@ public class AzureKeyVaultProvider : IKeyProvider
 }
 ```
 
+For ML-KEM (v3) files, implement `IKemKeyProvider` instead and set `DecryptionOptions.KemKeyProvider`. It receives a `KemDecapsulationRequest` (key id, algorithm and the encapsulation from the header) and returns the shared secret. `LocalKeyProvider` implements both interfaces, so one instance can hold an RSA and an ML-KEM key under the same key id. Set at least one of `KeyProvider` and `KemKeyProvider`; `SessionResult.KeyAlgorithm` reports which algorithm protected each session.
+
 ## API Reference
 
 ### DecryptionUtils

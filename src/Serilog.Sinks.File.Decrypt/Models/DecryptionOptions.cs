@@ -8,10 +8,18 @@ namespace Serilog.Sinks.File.Decrypt.Models;
 public sealed record DecryptionOptions
 {
     /// <summary>
-    /// The <see cref="IKeyProvider"/> implementation responsible for providing the decryption of the AES Session
-    /// key and nonce used to encrypt the log entry(ies). This is a required property and must be set for decryption to work.
+    /// The <see cref="IKeyProvider"/> that unwraps the AES session key of RSA sessions (v1 and v2).
+    /// Set it when the log may hold RSA sessions; at least one of <see cref="KeyProvider"/> and
+    /// <see cref="KemKeyProvider"/> must be set.
     /// </summary>
-    public required IKeyProvider KeyProvider { get; init; }
+    public IKeyProvider? KeyProvider { get; init; }
+
+    /// <summary>
+    /// The <see cref="IKemKeyProvider"/> that decapsulates the secret of ML-KEM sessions (v3).
+    /// Set it when the log may hold ML-KEM sessions. <see cref="LocalKeyProvider"/> implements both
+    /// provider interfaces, so one instance can serve a log that mixes RSA and ML-KEM sessions.
+    /// </summary>
+    public IKemKeyProvider? KemKeyProvider { get; init; }
 
     /// <summary>
     /// Defines how decryption errors should be handled.

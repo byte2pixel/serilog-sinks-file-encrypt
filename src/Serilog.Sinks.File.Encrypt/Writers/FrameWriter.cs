@@ -6,12 +6,7 @@ namespace Serilog.Sinks.File.Encrypt;
 internal class FrameWriter : IFrameWriter
 {
     /// <inheritdoc />
-    public int WriteHeader(
-        Span<byte> destination,
-        byte version,
-        ReadOnlySpan<byte> keyId,
-        ReadOnlySpan<byte> header
-    )
+    public int WriteHeader(Span<byte> destination, byte version, ReadOnlySpan<byte> body)
     {
         int offset = 0;
 
@@ -22,13 +17,9 @@ internal class FrameWriter : IFrameWriter
         // Write the encrypted log format version
         destination[offset++] = version;
 
-        // Write the key ID bytes
-        keyId.CopyTo(destination[offset..]);
-        offset += keyId.Length;
-
-        // Write the header bytes
-        header.CopyTo(destination[offset..]);
-        offset += header.Length;
+        // Write the suite's header body: everything after the version byte, key id included
+        body.CopyTo(destination[offset..]);
+        offset += body.Length;
 
         return offset;
     }

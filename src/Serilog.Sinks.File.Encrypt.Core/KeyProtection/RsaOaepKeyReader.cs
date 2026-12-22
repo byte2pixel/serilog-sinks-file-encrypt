@@ -4,8 +4,9 @@ using Serilog.Sinks.File.Encrypt.Models;
 namespace Serilog.Sinks.File.Encrypt.KeyProtection;
 
 /// <summary>
-/// Reads and unwraps the RSA-OAEP (SHA-256) header body written by <see cref="RsaOaepKeyWriter"/>.
-/// The body is as long as the RSA key, and its plaintext is the AES key followed by the nonce.
+/// Reads and unwraps the RSA-OAEP (SHA-256) header written by <see cref="RsaOaepKeyWriter"/>:
+/// a zero-padded 32-byte key id, then a body as long as the RSA key whose plaintext is the AES key
+/// followed by the nonce.
 /// </summary>
 internal sealed class RsaOaepKeyReader : IKeyProtectionReader
 {
@@ -17,31 +18,45 @@ internal sealed class RsaOaepKeyReader : IKeyProtectionReader
     private RsaOaepKeyReader() { }
 
     /// <inheritdoc />
-    public async Task<ReadOnlyMemory<byte>> ReadHeaderBodyAsync(
+    public async Task<OpenedSession> ReadSessionAsync(
         Stream input,
-        string keyId,
         IHeaderKeyProvider keys,
         CancellationToken cancellationToken = default
     )
     {
+        // The key id selects the key, and its length is the RSA key's size, so both are read in turn.
+        byte[] keyIdBytes = new byte[HeaderMetadata.KeyIdLength];
+        await input.ReadExactlyAsync(keyIdBytes, cancellationToken);
+        string keyId = System.Text.Encoding.UTF8.GetString(keyIdBytes).TrimEnd('\0');
+
         int bodyLength = await keys.GetKeySizeAsync(keyId, cancellationToken) / 8;
-        Memory<byte> headerBody = new byte[bodyLength];
-        await input.ReadExactlyAsync(headerBody, cancellationToken);
-        return headerBody;
+        byte[] headerBody = new byte[HeaderMetadata.KeyIdLength + bodyLength];
+        keyIdBytes.CopyTo(headerBody, 0);
+        await input.ReadExactlyAsync(
+            headerBody.AsMemory(HeaderMetadata.KeyIdLength),
+            cancellationToken
+        );
+
+        (byte[] aesKey, byte[] nonce) = await UnwrapAsync(
+            keyId,
+            headerBody.AsMemory(HeaderMetadata.KeyIdLength),
+            keys,
+            cancellationToken
+        );
+        return new OpenedSession(keyId, headerBody, aesKey, nonce, KeyAlgorithm.Rsa);
     }
 
-    /// <inheritdoc />
-    public async Task<(byte[] AesKey, byte[] Nonce)> UnwrapAsync(
+    private static async Task<(byte[] AesKey, byte[] Nonce)> UnwrapAsync(
         string keyId,
-        ReadOnlyMemory<byte> headerBody,
+        ReadOnlyMemory<byte> wrappedKey,
         IHeaderKeyProvider keys,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken
     )
     {
         byte[] decryptedPayload;
         try
         {
-            decryptedPayload = await keys.DecryptAsync(keyId, headerBody, cancellationToken);
+            decryptedPayload = await keys.DecryptAsync(keyId, wrappedKey, cancellationToken);
         }
         // This catch is needed because of Interop+Crypto+OpenSslCryptographicException on GitHub Actions
         // Ubuntu runners. The OpenSSL implementation throws a different exception type that derives from

@@ -42,7 +42,7 @@ public class LogReaderTests
     {
         // Arrange
         using MemoryStream ms = new();
-        DecryptionOptions options = new() { KeyProvider = null! };
+        DecryptionOptions options = new();
 
         // Act & Assert
         Should
@@ -50,7 +50,7 @@ public class LogReaderTests
             {
                 using LogReader reader = new(ms, options);
             })
-            .Message.ShouldStartWith("A KeyProvider must be");
+            .Message.ShouldStartWith("A KeyProvider or a KemKeyProvider must be");
     }
 
     [Fact]

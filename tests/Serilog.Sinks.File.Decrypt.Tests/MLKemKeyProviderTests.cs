@@ -1,0 +1,245 @@
+namespace Serilog.Sinks.File.Decrypt.Tests;
+
+/// <summary>
+/// ML-KEM support in <see cref="LocalKeyProvider"/>, and tests that pin the exact key bytes the
+/// experimental .NET 10 PEM and PKCS#8 APIs produce and the FIPS 203 result of decapsulation.
+/// </summary>
+public sealed class MLKemKeyProviderTests
+{
+    private const string Passphrase = "correct horse battery staple";
+
+    // ---------------------------------------------------------------------
+    // Pinned key bytes
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void PinnedMLKem768_PrivateKey_ReExportsToTheSameSeedFormPem_AndPublicKey()
+    {
+        Pqc.RequireOrSkip();
+        using MLKem key = PqcKeys.Import(PqcPublicKeyFixtures.MLKem768Private);
+
+        PqcKeys
+            .ExportPrivatePem(key)
+            .ReplaceLineEndings("\n")
+            .Trim()
+            .ShouldBe(PqcPublicKeyFixtures.MLKem768Private.Trim());
+        PqcKeys
+            .ExportPublicPem(key)
+            .ReplaceLineEndings("\n")
+            .Trim()
+            .ShouldBe(PqcPublicKeyFixtures.MLKem768Public.Trim());
+    }
+
+    [Fact]
+    public void PinnedMLKem1024_PrivateKey_ReExportsToTheSameSeedFormPem_AndPublicKey()
+    {
+        Pqc.RequireOrSkip();
+        using MLKem key = PqcKeys.Import(PqcPublicKeyFixtures.MLKem1024Private);
+
+        PqcKeys
+            .ExportPrivatePem(key)
+            .ReplaceLineEndings("\n")
+            .Trim()
+            .ShouldBe(PqcPublicKeyFixtures.MLKem1024Private.Trim());
+        PqcKeys
+            .ExportPublicPem(key)
+            .ReplaceLineEndings("\n")
+            .Trim()
+            .ShouldBe(PqcPublicKeyFixtures.MLKem1024Public.Trim());
+    }
+
+    [Fact]
+    public void SeedFormPkcs8_IsEightySixBytesForMLKem768_NotTheExpandedKey()
+    {
+        // The seed form keeps private key files small; an expanded-key export would be about 2.4 kB.
+        string pem = PqcPublicKeyFixtures.MLKem768Private;
+        PemFields fields = PemEncoding.Find(pem);
+
+        Convert.FromBase64String(pem[fields.Base64Data]).Length.ShouldBe(86);
+    }
+
+    [Theory]
+    [InlineData(KeyAlgorithm.MLKem768)]
+    [InlineData(KeyAlgorithm.MLKem1024)]
+    public async Task PinnedEncapsulation_DecapsulatesToThePinnedSharedSecret(
+        KeyAlgorithm algorithm
+    )
+    {
+        Pqc.RequireOrSkip();
+        bool is768 = algorithm == KeyAlgorithm.MLKem768;
+        using LocalKeyProvider provider = new(
+            "k",
+            is768 ? PqcPublicKeyFixtures.MLKem768Private : PqcPublicKeyFixtures.MLKem1024Private
+        );
+        byte[] encapsulation = Convert.FromBase64String(
+            is768
+                ? PqcPublicKeyFixtures.MLKem768EncapsulationBase64
+                : PqcPublicKeyFixtures.MLKem1024EncapsulationBase64
+        );
+
+        byte[] secret = await provider.DecapsulateAsync(
+            new KemDecapsulationRequest("k", algorithm, encapsulation),
+            TestContext.Current.CancellationToken
+        );
+
+        Convert
+            .ToHexString(secret)
+            .ShouldBe(
+                is768
+                    ? PqcPublicKeyFixtures.MLKem768SharedSecretHex
+                    : PqcPublicKeyFixtures.MLKem1024SharedSecretHex
+            );
+    }
+
+    // ---------------------------------------------------------------------
+    // Provider behavior
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public async Task EncryptedPkcs8_WithPassphrase_LoadsAndDecapsulates()
+    {
+        Pqc.RequireOrSkip();
+        (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(
+            KeyAlgorithm.MLKem768,
+            Passphrase
+        );
+        privateKey.ShouldContain("ENCRYPTED PRIVATE KEY");
+        using MLKem recipient = PqcKeys.Import(publicKey);
+        recipient.Encapsulate(out byte[] encapsulation, out byte[] expected);
+
+        using LocalKeyProvider provider = new("k", privateKey, Passphrase);
+        byte[] secret = await provider.DecapsulateAsync(
+            new KemDecapsulationRequest("k", KeyAlgorithm.MLKem768, encapsulation),
+            TestContext.Current.CancellationToken
+        );
+
+        secret.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void EncryptedPkcs8_WithWrongPassphrase_Throws()
+    {
+        Pqc.RequireOrSkip();
+        (_, string privateKey) = CryptographicUtils.GenerateKeyPair(
+            KeyAlgorithm.MLKem768,
+            Passphrase
+        );
+
+        Should.Throw<CryptographicException>(() => new LocalKeyProvider("k", privateKey, "wrong"));
+    }
+
+    [Fact]
+    public void EncryptedPkcs8_WithoutPassphrase_Throws()
+    {
+        Pqc.RequireOrSkip();
+        (_, string privateKey) = CryptographicUtils.GenerateKeyPair(
+            KeyAlgorithm.MLKem768,
+            Passphrase
+        );
+
+        Should.Throw<CryptographicException>(() => new LocalKeyProvider("k", privateKey));
+    }
+
+    [Fact]
+    public void PublicKeyText_IsRejected_AsNotAPrivateKey()
+    {
+        Pqc.RequireOrSkip();
+
+        Should
+            .Throw<CryptographicException>(() =>
+                new LocalKeyProvider("k", PqcPublicKeyFixtures.MLKem768Public)
+            )
+            .Message.ShouldContain("private key");
+    }
+
+    [Fact]
+    public async Task RsaAndMLKemKeys_UnderOneKeyId_ServeTheirOwnSessions()
+    {
+        Pqc.RequireOrSkip();
+        (_, string rsaPrivate) = CryptographicUtils.GenerateRsaKeyPair();
+        using LocalKeyProvider provider = new(
+            [new("id", rsaPrivate), new("id", PqcPublicKeyFixtures.MLKem768Private)],
+            null
+        );
+
+        (await provider.GetKeySizeAsync("id", TestContext.Current.CancellationToken)).ShouldBe(
+            2048
+        );
+        byte[] secret = await provider.DecapsulateAsync(
+            new KemDecapsulationRequest(
+                "id",
+                KeyAlgorithm.MLKem768,
+                Convert.FromBase64String(PqcPublicKeyFixtures.MLKem768EncapsulationBase64)
+            ),
+            TestContext.Current.CancellationToken
+        );
+        Convert.ToHexString(secret).ShouldBe(PqcPublicKeyFixtures.MLKem768SharedSecretHex);
+    }
+
+    [Fact]
+    public void TwoMLKemKeys_UnderOneKeyId_AreRejected()
+    {
+        Pqc.RequireOrSkip();
+
+        Should.Throw<ArgumentException>(() =>
+            new LocalKeyProvider(
+                [
+                    new("id", PqcPublicKeyFixtures.MLKem768Private),
+                    new("id", PqcPublicKeyFixtures.MLKem1024Private),
+                ],
+                null
+            )
+        );
+    }
+
+    [Fact]
+    public async Task UnknownKeyId_Throws_NamingTheKeyId()
+    {
+        Pqc.RequireOrSkip();
+        using LocalKeyProvider provider = new("known", PqcPublicKeyFixtures.MLKem768Private);
+
+        InvalidOperationException ex = await Should.ThrowAsync<InvalidOperationException>(
+            async () =>
+                await provider.DecapsulateAsync(
+                    new KemDecapsulationRequest("missing", KeyAlgorithm.MLKem768, new byte[1088]),
+                    TestContext.Current.CancellationToken
+                )
+        );
+        ex.Message.ShouldContain("missing");
+    }
+
+    [Fact]
+    public async Task KeyOfAnotherParameterSet_Throws()
+    {
+        Pqc.RequireOrSkip();
+        using LocalKeyProvider provider = new("k", PqcPublicKeyFixtures.MLKem768Private);
+
+        await Should.ThrowAsync<CryptographicException>(async () =>
+            await provider.DecapsulateAsync(
+                new KemDecapsulationRequest("k", KeyAlgorithm.MLKem1024, new byte[1568]),
+                TestContext.Current.CancellationToken
+            )
+        );
+    }
+
+    [Fact]
+    public async Task WrongKey_Decapsulates_ToAnUnrelatedSecret_NotAnError()
+    {
+        // Implicit rejection: this is why the reader needs the header's key check to catch a wrong key.
+        Pqc.RequireOrSkip();
+        (_, string otherPrivate) = CryptographicUtils.GenerateKeyPair(KeyAlgorithm.MLKem768);
+        using LocalKeyProvider provider = new("k", otherPrivate);
+
+        byte[] secret = await provider.DecapsulateAsync(
+            new KemDecapsulationRequest(
+                "k",
+                KeyAlgorithm.MLKem768,
+                Convert.FromBase64String(PqcPublicKeyFixtures.MLKem768EncapsulationBase64)
+            ),
+            TestContext.Current.CancellationToken
+        );
+
+        secret.Length.ShouldBe(32);
+        Convert.ToHexString(secret).ShouldNotBe(PqcPublicKeyFixtures.MLKem768SharedSecretHex);
+    }
+}

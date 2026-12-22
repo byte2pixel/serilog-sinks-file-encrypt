@@ -51,10 +51,10 @@ public sealed class LogReader : IDisposable
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(options);
 
-        if (options.KeyProvider is null)
+        if (options.KeyProvider is null && options.KemKeyProvider is null)
         {
             throw new InvalidOperationException(
-                "A KeyProvider must be supplied in DecryptionOptions."
+                "A KeyProvider or a KemKeyProvider must be supplied in DecryptionOptions."
             );
         }
 
@@ -502,6 +502,7 @@ public sealed class LogReader : IDisposable
             Index = _sessions.Count,
             FormatVersion = _context.Version,
             KeyId = _context.KeyId,
+            KeyAlgorithm = _context.KeyAlgorithm,
             SealStatus = status,
             DeclaredFrameCount = _context.DeclaredFrameCount,
             DecryptedMessages = _context.DecryptedMessages,
@@ -634,7 +635,8 @@ public sealed class LogReader : IDisposable
                     _input,
                     _options.KeyProvider,
                     version[0],
-                    cancellationToken
+                    cancellationToken,
+                    _options.KemKeyProvider
                 )
             );
             _decryptedSessions++;
