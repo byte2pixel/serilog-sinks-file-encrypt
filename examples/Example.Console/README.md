@@ -4,7 +4,7 @@ This example demonstrates encrypted logging in a .NET Console application using 
 
 ## Prerequisites
 
-- .NET 8.0 SDK or higher
+- .NET 10.0 SDK or higher
 - Basic familiarity with .NET Console applications and logging
 
 ## Setup and Walkthrough

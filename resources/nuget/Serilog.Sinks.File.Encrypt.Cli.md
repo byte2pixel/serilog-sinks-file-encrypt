@@ -259,5 +259,5 @@ All packages in this repository (`Serilog.Sinks.File.Encrypt`, `Serilog.Sinks.Fi
 
 ## Requirements
 
-- **.NET 8.0** (LTS) or **.NET 10.0** (LTS), or a compatible higher runtime — see the [support policy](https://github.com/byte2pixel/serilog-sinks-file-encrypt#-net-support-policy)
+- **.NET 10.0** (LTS), or a compatible higher runtime — see the [support policy](https://github.com/byte2pixel/serilog-sinks-file-encrypt#-net-support-policy)
 - Logs created with Serilog.Sinks.File.Encrypt v3.0.0 or later

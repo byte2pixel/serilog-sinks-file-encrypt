@@ -29,7 +29,7 @@ still decrypts them byte-exact.
 
    Must print nothing. If a fixture differs from main, the branch has broken the compat gate.
 
-3. **Fixtures still decrypt byte-exact** (runs on both net8.0 and net10.0):
+3. **Fixtures still decrypt byte-exact** (runs on net10.0):
 
    ```
    dotnet test tests/Serilog.Sinks.File.Decrypt.Tests --filter "FullyQualifiedName~V1Fixtures"

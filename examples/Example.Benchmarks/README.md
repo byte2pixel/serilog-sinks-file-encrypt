@@ -6,13 +6,13 @@ This project contains comprehensive performance benchmarks for the Serilog.Sinks
 
 ### Prerequisites
 
-- .NET 8.0 or higher
+- .NET 10.0 or higher
 
 ### Running Benchmarks
 
 ```bash
 cd examples/Example.Benchmarks
-dotnet run -c Release --framework net8.0
+dotnet run -c Release --framework net10.0
 ```
 
 Select from the interactive menu which benchmark(s) to run.

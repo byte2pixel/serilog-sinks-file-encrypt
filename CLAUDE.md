@@ -6,7 +6,7 @@ Serilog.Sinks.File.Encrypt is a hook for Serilog.Sinks.File that transparently e
 files using hybrid encryption (RSA key exchange + AES-256-GCM frames), plus a matching
 decryption library and a Spectre.Console CLI. MIT-licensed, published to NuGet.
 
-- Targets **net8.0 + net10.0** (LTS releases only). C# 14, nullable enabled, implicit usings.
+- Targets **net10.0** (LTS releases only). net8.0 was dropped in 7.0.0 after .NET 8 end of support. C# 14, nullable enabled, implicit usings.
 - Warnings are errors; assemblies are strong-named; versioning is **MinVer** from git tags.
 - **Central package management**: versions live in `Directory.Packages.props` per tree
   (`src/`, `tests/`, `examples/`) — never put `Version=` on a `PackageReference`.
@@ -71,7 +71,7 @@ Before writing any code:
    label which is **best practice** and which is merely **easiest**, with a one-line
    trade-off for each. Never silently pick one.
 3. **Ask about missing information** instead of assuming — especially public-API impact,
-   on-disk format impact, and net8.0 vs net10.0 behavior differences.
+   on-disk format impact, and runtime behavior differences.
 4. **Plan verification before implementing.** State which tests cover the change (existing
    or new, and in which test project), whether an example or benchmark run is warranted, and
    the v1/v2 compatibility implications if the format is touched.

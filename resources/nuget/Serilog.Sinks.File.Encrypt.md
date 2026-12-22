@@ -263,7 +263,7 @@ All packages in this repository (`Serilog.Sinks.File.Encrypt`, `Serilog.Sinks.Fi
 
 ## Requirements
 
-- **.NET 8.0** (LTS) or **.NET 10.0** (LTS), or a compatible higher runtime
+- **.NET 10.0** (LTS), or a compatible higher runtime
 - A project using [Serilog.Sinks.File](https://github.com/serilog/serilog-sinks-file)
 - RSA key pair in XML or PEM format (generated via CLI tool or programmatically)
 
