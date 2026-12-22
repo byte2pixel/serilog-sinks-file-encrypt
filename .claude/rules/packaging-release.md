@@ -25,8 +25,8 @@ paths:
 - **Central package management**: `ManagePackageVersionsCentrally` is on. Add or bump
   versions in the `Directory.Packages.props` of the right tree (`src/`, `tests/`,
   `examples/`); `PackageReference` items carry no `Version=`.
-- **Public API baseline**: each packable `src/` project carries Microsoft.CodeAnalysis.PublicApiAnalyzers
-  (build-time only, `PrivateAssets=all`) with `PublicAPI.Shipped.txt` (released surface) and
+- **Public API baseline**: each library project (Core, Encrypt, Decrypt) carries
+  Microsoft.CodeAnalysis.PublicApiAnalyzers (build-time only, `PrivateAssets=all`) with `PublicAPI.Shipped.txt` (released surface) and
   `PublicAPI.Unshipped.txt` (surface added since the last release). Warnings are errors, so a
   new public member fails the build as RS0016 until it is listed. To add the entries, run
   `dotnet format analyzers <csproj> --diagnostics RS0016`, which writes them into Unshipped.

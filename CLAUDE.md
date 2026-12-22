@@ -38,7 +38,7 @@ resources/nuget/                    # Per-package NuGet readme files
 - **`tests/Serilog.Sinks.File.Decrypt.Tests/Fixtures/v1/` and `Fixtures/v2/` are frozen**: never
   regenerate or modify these files; they are the v1 and v2 backward-compatibility gates (see
   the README in each folder).
-- **Public API is baselined per packable project**: `PublicAPI.Shipped.txt` holds the released
+- **Public API is baselined per library project (Core, Encrypt, Decrypt; not the CLI)**: `PublicAPI.Shipped.txt` holds the released
   surface and `PublicAPI.Unshipped.txt` the surface added since the last release. New public
   members go in Unshipped; editing or removing a Shipped line is a breaking change and must
   not be suppressed. A deliberate removal is recorded as `*REMOVED*` in Unshipped and the
