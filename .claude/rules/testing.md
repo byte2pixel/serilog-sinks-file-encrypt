@@ -40,4 +40,4 @@ commit them alongside an `.expected.txt`, following the v1 folder's naming patte
 - Fast inner loop: `dotnet test tests/<Project>.Tests`.
 - Coverage: `dotnet make Test --collect-coverage` → cobertura + trx under
   `./.coverage/<ProjectName>/`.
-- Tests run on both net8.0 and net10.0 — a fix verified on one TFM isn't done until both pass.
+- Tests run on net10.0; a fix is not done until `dotnet make Test` passes.

@@ -29,7 +29,7 @@ still decrypts them byte-exact.
 
    Must print nothing. If a fixture differs from main, the branch has broken the compat gate.
 
-3. **Fixtures still decrypt byte-exact** (runs on both net8.0 and net10.0):
+3. **Fixtures still decrypt byte-exact** (runs on net10.0):
 
    ```
    dotnet test tests/Serilog.Sinks.File.Decrypt.Tests --filter "FullyQualifiedName~V1Fixtures"
@@ -38,7 +38,7 @@ still decrypts them byte-exact.
    This runs `V1Fixtures_DecryptByteExact_ReportNotApplicable` in `V2IntegrityTests.cs`,
    which decrypts every fixture and compares against its `.expected.txt` byte-for-byte.
 
-4. Report all three results explicitly. Pass = empty, empty, all tests green on both TFMs.
+4. Report all three results explicitly. Pass = empty, empty, all tests green on net10.0.
 
 ## If something fails
 

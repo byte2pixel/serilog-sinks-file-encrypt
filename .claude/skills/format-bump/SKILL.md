@@ -26,7 +26,7 @@ user that a bump is truly unavoidable (many changes fit inside the current forma
 5. **Reader**: dispatch on the header version byte; every prior version keeps working —
    never delete or alter old-version read paths.
 6. **Tests**: byte-exact fixture tests for the frozen vN set; integrity/tamper tests for the
-   new version (model on `V2IntegrityTests.cs`); seal/truncation semantics on both TFMs.
+   new version (model on `V2IntegrityTests.cs`); seal/truncation semantics on net10.0.
    Run the `verify-v1-compat` skill — v1 must still pass untouched.
 7. **Docs**: update `.claude/rules/crypto-format.md`, `CHANGELOG.md` (breaking-changes
    section with a compatibility matrix like the 6.0.0 entry), `SECURITY.md` if the threat

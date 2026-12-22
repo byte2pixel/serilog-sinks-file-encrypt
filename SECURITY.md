@@ -14,6 +14,8 @@ We release security updates for the following versions:
 
 We provide security updates for the latest pre-release version and the current major version and the previous major version for a minimum of 6 months after the next major release.
 
+Version 7.0.0 targets .NET 10 only, because .NET 8 reached end of support on November 10, 2026. Applications on .NET 8 stay on the 6.x line, which is supported as the previous major version under this policy.
+
 ## Reporting a Vulnerability
 
 We take the security of Serilog.Sinks.File.Encrypt seriously. If you believe you have found a security vulnerability, please report it to us as described below.

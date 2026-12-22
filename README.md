@@ -59,11 +59,11 @@ Please refer to these files for up-to-date and comprehensive documentation for e
 
 ## 🎯 .NET Support Policy
 
-This library targets .NET **Long-Term Support (LTS)** releases only. Current targets: `net8.0` and `net10.0`.
+This library targets .NET **Long-Term Support (LTS)** releases only. The current target is `net10.0`. Version 7.0.0 dropped `net8.0` after .NET 8 reached end of support on November 10, 2026; applications on .NET 8 stay on the 6.x package.
 
 - A new LTS TFM is added when Microsoft ships it (approximately every 2 years).
 - The oldest LTS TFM is dropped when Microsoft ends support for it.
-- Users on STS or end-of-life runtimes can pin an older package version — .NET's runtime forward-compatibility means a `net8.0` or `net10.0` package will run on any higher runtime version.
+- Users on STS or end-of-life runtimes can pin an older package version — .NET's runtime forward-compatibility means a `net10.0` package will run on any higher runtime version.
 
 ## 🤝 Build & Contributing
 

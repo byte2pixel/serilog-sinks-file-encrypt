@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [7.0.0] - Unreleased
+
+### ⚠️ Breaking Changes
+
+#### .NET 8.0 target removed
+
+The `net8.0` target is dropped because .NET 8 reached end of support on November 10, 2026. The package targets `net10.0` only, following the LTS policy in the README.
+
+- Applications on .NET 8 stay on the 6.x line: pin a `6.*` package version. Version 6.x keeps its `net8.0` and `net10.0` targets.
+- Applications on .NET 10 need no change.
+
+---
+
 ## [6.0.0] - 2026-07-25
 
 ### ⚠️ Breaking Changes

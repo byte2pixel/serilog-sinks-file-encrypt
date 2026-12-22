@@ -31,8 +31,7 @@ paths:
   every shipped package — treat edits as release-engineering changes.
 - Each package embeds its readme from `resources/nuget/<PackageId>.md` — update the matching
   file whenever public API or usage changes.
-- `global.json` pins the SDK (10.0.100, rollForward latestFeature); CI installs 8.0.x and
-  10.0.x. Changing target frameworks is a policy decision (LTS-only) — raise it, don't do it.
+- `global.json` pins the SDK (10.0.100, rollForward latestFeature); CI installs 10.0.x only. Changing target frameworks is a policy decision (LTS-only) — raise it, don't do it.
 
 ## CI expectations
 

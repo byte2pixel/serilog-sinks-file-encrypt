@@ -55,11 +55,10 @@ We actively welcome your pull requests:
 
 ### Prerequisites
 
-- **.NET 8.0 SDK or later** - [Download](https://dotnet.microsoft.com/download)
-- **.NET 10.0 SDK** (optional, for multi-targeting) - [Download](https://dotnet.microsoft.com/download)
+- **.NET 10.0 SDK or later** - [Download](https://dotnet.microsoft.com/download)
 - **Git** - [Download](https://git-scm.com/downloads)
 - **Your favorite IDE**:
-  - Visual Studio 2022 (17.8+)
+  - Visual Studio 2026 (18.0+)
   - JetBrains Rider
   - Visual Studio Code with C# extension
 

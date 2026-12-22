@@ -34,6 +34,6 @@ readers can prove byte-exact backward compatibility. Model everything on the exi
 7. **Prove them**: add or extend a decryption test that reads each fixture in
    `ErrorHandlingMode.ThrowException` and compares byte-for-byte against `.expected.txt`
    (see `V1Fixtures_DecryptByteExact_ReportNotApplicable` in `V2IntegrityTests.cs`).
-   Run it on both TFMs before committing.
+   Run it with `dotnet make Test` before committing.
 
 After committing, the fixtures are frozen: never regenerate, reformat, or re-encode them.
