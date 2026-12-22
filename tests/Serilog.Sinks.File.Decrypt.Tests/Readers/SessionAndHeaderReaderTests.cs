@@ -115,6 +115,30 @@ public sealed class SessionAndHeaderReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task GivenUnknownVersion_WhenReadSessionAsync_ThenThrowsBeforeReadingKeyId()
+    {
+        // Arrange
+        byte[] sessionData = new byte[_aesKey.Length + _nonce.Length];
+        _aesKey.CopyTo(sessionData, 0);
+        _nonce.CopyTo(sessionData, _aesKey.Length);
+        byte[] validHeader = CreateHeader(sessionData);
+        await _input.WriteAsync(validHeader, TestContext.Current.CancellationToken);
+        _input.Seek(0, SeekOrigin.Begin);
+
+        // Act & Assert
+        NotSupportedException ex = await Should.ThrowAsync<NotSupportedException>(async () =>
+            await _sut.ReadSessionAsync(
+                _input,
+                _keyProvider,
+                3,
+                TestContext.Current.CancellationToken
+            )
+        );
+        ex.Message.ShouldBe("Unsupported encryption version: 3");
+        _input.Position.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task GivenHeaderShorterThanAesKey_WhenReadSessionAsync_ThenThrows()
     {
         // Arrange

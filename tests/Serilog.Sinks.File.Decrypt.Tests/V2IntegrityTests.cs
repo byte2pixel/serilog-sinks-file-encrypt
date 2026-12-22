@@ -532,9 +532,10 @@ public sealed class V2IntegrityTests : EncryptionTestBase
         byte[] tampered = (byte[])data.Clone();
         tampered[CryptographicUtils.MagicBytes.Length] = 3;
 
-        await Should.ThrowAsync<NotSupportedException>(async () =>
+        NotSupportedException ex = await Should.ThrowAsync<NotSupportedException>(async () =>
             await DecryptWithResultAsync(CreateMemoryStream(tampered), ThrowOptions)
         );
+        ex.Message.ShouldBe("Unsupported encryption version: 3");
     }
 
     // ---------------------------------------------------------------------

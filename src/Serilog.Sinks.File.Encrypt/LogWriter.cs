@@ -52,7 +52,6 @@ public sealed class LogWriter : Stream
     /// </summary>
     private AesGcm? _aesGcm;
 
-    private bool _sessionHeaderWritten;
     private bool _disposed;
 
     /// <summary>
@@ -158,7 +157,6 @@ public sealed class LogWriter : Stream
             _inner,
             _aad.AsSpan(0, EncryptionConstants.HeaderHashLength)
         );
-        _sessionHeaderWritten = true;
 
         // Reserve the nonce just below the initial counter for the seal record. Data frames
         // count upward from the initial nonce, so this value is never reused for a frame
@@ -179,7 +177,7 @@ public sealed class LogWriter : Stream
     /// </summary>
     private void WriteSeal()
     {
-        if (!_sessionHeaderWritten || _aesGcm is null)
+        if (_aesGcm is null)
         {
             return;
         }

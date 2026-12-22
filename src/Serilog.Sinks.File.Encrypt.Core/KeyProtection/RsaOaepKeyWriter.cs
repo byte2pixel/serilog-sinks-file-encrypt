@@ -17,7 +17,6 @@ internal sealed class RsaOaepKeyWriter : IKeyProtectionWriter
     /// <param name="publicKey">The RSA public key from the encryption options.</param>
     internal RsaOaepKeyWriter(RSA publicKey)
     {
-        ArgumentNullException.ThrowIfNull(publicKey);
         _publicKey = publicKey;
     }
 

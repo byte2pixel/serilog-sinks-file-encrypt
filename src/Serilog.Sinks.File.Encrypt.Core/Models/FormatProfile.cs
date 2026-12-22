@@ -13,33 +13,19 @@ internal sealed class FormatProfile
     /// <summary>
     /// v1: AES-GCM frames with no associated data and no seal record.
     /// </summary>
-    public static readonly FormatProfile V1 = new(
-        EncryptionConstants.FormatVersionV1,
-        bindsAssociatedData: false,
-        hasSeal: false
-    );
+    public static readonly FormatProfile V1 = new(bindsAssociatedData: false, hasSeal: false);
 
     /// <summary>
     /// v2: frames bind the header hash, frame sequence and frame type, and the session can end with a seal.
     /// </summary>
-    public static readonly FormatProfile V2 = new(
-        EncryptionConstants.FormatVersionV2,
-        bindsAssociatedData: true,
-        hasSeal: true
-    );
+    public static readonly FormatProfile V2 = new(bindsAssociatedData: true, hasSeal: true);
 
-    private FormatProfile(byte version, bool bindsAssociatedData, bool hasSeal)
+    private FormatProfile(bool bindsAssociatedData, bool hasSeal)
     {
-        Version = version;
         BindsAssociatedData = bindsAssociatedData;
         HasSeal = hasSeal;
         KeyProtection = RsaOaepKeyReader.Instance;
     }
-
-    /// <summary>
-    /// The version byte this profile describes.
-    /// </summary>
-    public byte Version { get; }
 
     /// <summary>
     /// Whether each frame's AES-GCM associated data is reconstructed from the session header hash,

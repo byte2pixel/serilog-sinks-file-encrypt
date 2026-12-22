@@ -29,8 +29,8 @@ internal enum KeyTextKind
 }
 
 /// <summary>
-/// Classifies RSA key text by its format markers. It is the single place that knows which
-/// marker means which format.
+/// Classifies RSA key text by its format markers. The import path does not use it yet:
+/// <c>CryptographicUtils</c> still classifies key text on its own.
 /// </summary>
 internal static class KeyTextInspector
 {

@@ -22,6 +22,7 @@ internal interface ISessionReader
     /// <exception cref="InvalidOperationException">Thrown when there is no valid RSA key to decrypt the header.</exception>
     /// <exception cref="CryptographicException">Thrown when decryption of the header failed.</exception>
     /// <exception cref="InvalidDataException">Thrown when then header is not valid.</exception>
+    /// <exception cref="NotSupportedException">Thrown when <paramref name="version"/> has no format profile. The check runs before the key ID is read.</exception>
     internal Task<DecryptionContext> ReadSessionAsync(
         Stream input,
         IKeyProvider keyProvider,
