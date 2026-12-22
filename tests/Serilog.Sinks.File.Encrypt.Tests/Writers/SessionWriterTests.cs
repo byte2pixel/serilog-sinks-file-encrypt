@@ -1,18 +1,20 @@
 using Serilog.Sinks.File.Encrypt.Interfaces;
+using Serilog.Sinks.File.Encrypt.KeyProtection;
 using Serilog.Sinks.File.Encrypt.Tests.Mocks;
 
 namespace Serilog.Sinks.File.Encrypt.Tests;
 
 public class SessionWriterTests
 {
-    private readonly MockHeaderWriter _headerWriter = new();
     private readonly IFrameWriter _frameWriter = new FrameWriter();
+    private readonly IKeyProtectionWriter _keyProtection;
     private readonly byte[] _aesKey;
     private readonly byte[] _nonce;
 
     public SessionWriterTests()
     {
         (_aesKey, _nonce) = TestUtils.CreateSessionData();
+        _keyProtection = new MockKeyProtectionWriter(_aesKey, _nonce);
     }
 
     [Fact]
@@ -21,7 +23,7 @@ public class SessionWriterTests
         // Arrange
         string keyId = new('A', HeaderMetadata.KeyIdLength + 1); // 33 bytes when UTF-8 encoded
 
-        SessionWriter writer = new(_headerWriter, keyId, _frameWriter);
+        SessionWriter writer = new(_keyProtection, keyId, _frameWriter);
         using MemoryStream output = new();
 
         // Act & Assert
@@ -29,7 +31,7 @@ public class SessionWriterTests
             .Throw<InvalidOperationException>(() =>
             {
                 byte[] headerHash = new byte[EncryptionConstants.HeaderHashLength];
-                writer.WriteHeader(output, _aesKey, _nonce, headerHash);
+                writer.WriteHeader(output, headerHash);
             })
             .Message.ShouldContain(
                 "KeyId is too long for the header format. Maximum length is 32 bytes, but was 33 bytes."
@@ -37,24 +39,25 @@ public class SessionWriterTests
     }
 
     [Fact]
-    public void GivenValidKeyId_WhenWriteHeader_ThenEncryptsAndWritesHeader()
+    public void GivenValidKeyId_WhenWriteHeader_ThenWritesHeaderAndReturnsSessionKeys()
     {
         // Arrange
         const string KeyId = "TestKeyId";
         byte[] expectedKeyId = new byte[HeaderMetadata.KeyIdLength];
         Encoding.UTF8.GetBytes(KeyId).CopyTo(expectedKeyId, 0);
 
-        byte[] expectedHeader = [.. _aesKey, .. _nonce];
-
-        SessionWriter writer = new(_headerWriter, KeyId, _frameWriter);
+        SessionWriter writer = new(_keyProtection, KeyId, _frameWriter);
         using MemoryStream output = new();
         byte[] headerHash = new byte[EncryptionConstants.HeaderHashLength];
 
         // Act
-        writer.WriteHeader(output, _aesKey, _nonce, headerHash);
+        (byte[] aesKey, byte[] nonce) = writer.WriteHeader(output, headerHash);
 
-        // Assert
-        _headerWriter.ExpectedHeader.ShouldBe(expectedHeader);
+        // Assert: the session step returns the key and nonce its suite created.
+        aesKey.ShouldBe(_aesKey);
+        nonce.ShouldBe(_nonce);
+
+        // Assert: the header on the stream is magic, version, padded key ID, then the protected body.
         byte[] outputBytes = output.ToArray();
         int offset = 0;
         outputBytes
@@ -77,7 +80,7 @@ public class SessionWriterTests
     public void GivenWrongSizeHeaderHash_WhenWriteHeader_ThenThrowsArgumentException(int hashSize)
     {
         // Arrange
-        SessionWriter writer = new(_headerWriter, "TestKeyId", _frameWriter);
+        SessionWriter writer = new(_keyProtection, "TestKeyId", _frameWriter);
         using MemoryStream output = new();
 
         // Act & Assert
@@ -85,7 +88,7 @@ public class SessionWriterTests
             .Throw<ArgumentException>(() =>
             {
                 byte[] headerHash = new byte[hashSize];
-                writer.WriteHeader(output, _aesKey, _nonce, headerHash);
+                writer.WriteHeader(output, headerHash);
             })
             .Message.ShouldContain(
                 $"headerHash must be exactly {EncryptionConstants.HeaderHashLength} bytes"
@@ -96,12 +99,12 @@ public class SessionWriterTests
     public void GivenValidKeyId_WhenWriteHeader_ThenHeaderHashIsSha256OfWrittenBytes()
     {
         // Arrange
-        SessionWriter writer = new(_headerWriter, "TestKeyId", _frameWriter);
+        SessionWriter writer = new(_keyProtection, "TestKeyId", _frameWriter);
         using MemoryStream output = new();
         byte[] headerHash = new byte[EncryptionConstants.HeaderHashLength];
 
         // Act
-        writer.WriteHeader(output, _aesKey, _nonce, headerHash);
+        writer.WriteHeader(output, headerHash);
 
         // Assert: the hash must cover the exact bytes that landed in the stream.
         headerHash.ShouldBe(SHA256.HashData(output.ToArray()));

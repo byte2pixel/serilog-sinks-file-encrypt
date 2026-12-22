@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Serilog.Sinks.File.Encrypt.Models;
 
 namespace Serilog.Sinks.File.Decrypt.Models;
 
@@ -53,6 +54,12 @@ public class DecryptionContext(
     /// The key ID from the session header.
     /// </summary>
     public string KeyId { get; } = keyId;
+
+    /// <summary>
+    /// The format profile for <see cref="Version"/>, resolved once when the session starts. Null for
+    /// <see cref="Empty"/>, which has no version.
+    /// </summary>
+    internal FormatProfile? Profile { get; } = FormatProfile.TryFor(version);
 
     /// <summary>
     /// The sequence number expected for the next data frame (equals the number of frames

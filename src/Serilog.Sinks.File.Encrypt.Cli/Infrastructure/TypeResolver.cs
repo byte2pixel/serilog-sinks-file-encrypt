@@ -8,8 +8,8 @@ namespace Serilog.Sinks.File.Encrypt.Cli.Infrastructure;
 /// <param name="provider"></param>
 public sealed class TypeResolver(IServiceProvider provider) : ITypeResolver, IDisposable
 {
-    private readonly IServiceProvider _provider =
-        provider ?? throw new ArgumentNullException(nameof(provider));
+    private readonly IServiceProvider _provider = provider
+        ?? throw new ArgumentNullException(nameof(provider));
 
     /// <summary>
     /// Resolves a type using the underlying service provider.

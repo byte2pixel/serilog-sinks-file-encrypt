@@ -17,7 +17,7 @@ public sealed class SessionAndHeaderReaderTests : IDisposable
         (string publicKey, string privateKey) = CryptographicUtils.GenerateRsaKeyPair();
         _encryptionRsa.FromString(publicKey);
         _input = new MemoryStream();
-        _sut = new SessionReader(new HeaderReader());
+        _sut = new SessionReader();
         _keyProvider = new LocalKeyProvider(KeyId, privateKey);
         (_aesKey, _nonce) = TestUtils.CreateSessionData();
     }
