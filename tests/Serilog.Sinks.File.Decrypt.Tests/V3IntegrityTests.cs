@@ -127,6 +127,22 @@ public sealed class V3IntegrityTests : IDisposable
     }
 
     [Fact]
+    public async Task KeyIdThatIsNotValidUtf8_IsRejected_AtTheHeader()
+    {
+        // A key id is looked up by text; bytes that are not UTF-8 must fail rather than be
+        // decoded to replacement characters that could match another id.
+        V3TestSessionBuilder.Session session = BuildSession();
+        byte[] log = (byte[])session.Bytes.Clone();
+        log[session.KeyIdLengthOffset + 1] = 0xFF;
+        log[session.KeyIdLengthOffset + 2] = 0xFE;
+
+        InvalidDataException ex = await Should.ThrowAsync<InvalidDataException>(async () =>
+            await DecryptAsync(log, _keys, ErrorHandlingMode.ThrowException)
+        );
+        ex.Message.ShouldContain("UTF-8");
+    }
+
+    [Fact]
     public async Task ReservedRsaSuite_IsRejected_AsReserved()
     {
         byte[] log = BuildSession(suite: 0x0001).Bytes;

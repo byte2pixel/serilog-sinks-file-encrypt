@@ -98,10 +98,13 @@ public sealed class V3RoundTripTests
     public async Task EncryptionKey_FromMLKem_UsesOnlyThePublicPart_AndSurvivesDisposal()
     {
         Pqc.RequireOrSkip();
-        MLKem key = MLKem.GenerateKey(MLKemAlgorithm.MLKem768);
-        EncryptionKey encryptionKey = EncryptionKey.FromMLKem(key);
-        string privateKey = PqcKeys.ExportPrivatePem(key);
-        key.Dispose();
+        EncryptionKey encryptionKey;
+        string privateKey;
+        using (MLKem key = MLKem.GenerateKey(MLKemAlgorithm.MLKem768))
+        {
+            encryptionKey = EncryptionKey.FromMLKem(key);
+            privateKey = PqcKeys.ExportPrivatePem(key);
+        }
 
         byte[] log = WriteLog(encryptionKey, "", _messages);
         (string text, _) = await DecryptAsync(log, "", privateKey);

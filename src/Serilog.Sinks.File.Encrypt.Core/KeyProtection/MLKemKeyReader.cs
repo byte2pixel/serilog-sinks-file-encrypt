@@ -140,7 +140,7 @@ internal sealed class MLKemKeyReader : IKeyProtectionReader
     {
         byte[] buffer = new byte[count];
         await input.ReadExactlyAsync(buffer, cancellationToken);
-        body.Write(buffer);
+        await body.WriteAsync(buffer, cancellationToken);
         return buffer;
     }
 

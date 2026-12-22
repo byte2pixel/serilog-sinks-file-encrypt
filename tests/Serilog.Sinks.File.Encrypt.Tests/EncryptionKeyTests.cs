@@ -7,6 +7,23 @@ namespace Serilog.Sinks.File.Encrypt.Tests;
 public sealed class EncryptionKeyTests
 {
     [Fact]
+    public void FromPem_MLKem512PublicKey_IsRejected_AsNotSupported()
+    {
+        Pqc.RequireOrSkip();
+        string public512;
+        using (MLKem key = MLKem.GenerateKey(MLKemAlgorithm.MLKem512))
+        {
+            public512 = PqcKeys.ExportPublicPem(key);
+        }
+
+        NotSupportedException ex = Should.Throw<NotSupportedException>(() =>
+            EncryptionKey.FromPem(public512)
+        );
+        ex.Message.ShouldContain("ML-KEM-512");
+        Should.Throw<NotSupportedException>(() => new EncryptHooks(public512));
+    }
+
+    [Fact]
     public void IsAlgorithmSupported_Rsa_IsAlwaysTrue_AndMLKemFollowsThePlatform()
     {
         CryptographicUtils.IsAlgorithmSupported(KeyAlgorithm.Rsa).ShouldBeTrue();

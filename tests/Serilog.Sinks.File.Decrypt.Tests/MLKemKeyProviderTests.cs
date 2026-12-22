@@ -49,13 +49,33 @@ public sealed class MLKemKeyProviderTests
     }
 
     [Fact]
+    public void MLKem512Key_IsRejected_AsUnsupported_NotTreatedAsRsa()
+    {
+        Pqc.RequireOrSkip();
+        string private512;
+        using (MLKem key = MLKem.GenerateKey(MLKemAlgorithm.MLKem512))
+        {
+            private512 = PqcKeys.ExportPrivatePem(key);
+        }
+
+        CryptographicException ex = Should.Throw<CryptographicException>(() =>
+            new LocalKeyProvider("id", private512)
+        );
+        ex.Message.ShouldContain("ML-KEM-512");
+    }
+
+    [Fact]
+    public void EmptyKeyList_IsRejected()
+    {
+        Should.Throw<ArgumentException>(() => new LocalKeyProvider([], null));
+    }
+
+    [Fact]
     public void SeedFormPkcs8_IsEightySixBytesForMLKem768_NotTheExpandedKey()
     {
         // The seed form keeps private key files small; an expanded-key export would be about 2.4 kB.
         string pem = PqcPublicKeyFixtures.MLKem768Private;
-        PemFields fields = PemEncoding.Find(pem);
-
-        Convert.FromBase64String(pem[fields.Base64Data]).Length.ShouldBe(86);
+        Convert.FromBase64String(pem[PemEncoding.Find(pem).Base64Data]).Length.ShouldBe(86);
     }
 
     [Theory]
