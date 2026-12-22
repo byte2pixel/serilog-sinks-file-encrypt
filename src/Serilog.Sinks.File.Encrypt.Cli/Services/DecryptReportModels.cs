@@ -100,4 +100,4 @@ public sealed record DecryptRunReport(
     UseStringEnumConverter = true
 )]
 [JsonSerializable(typeof(DecryptRunReport))]
-public sealed partial class DecryptReportJsonContext : JsonSerializerContext;
+internal sealed partial class DecryptReportJsonContext : JsonSerializerContext;

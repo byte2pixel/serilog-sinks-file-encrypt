@@ -1,0 +1,249 @@
+#nullable enable
+const Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.CurrentSchemaVersion = 1 -> int
+const Serilog.Sinks.File.Encrypt.Cli.Infrastructure.ExitCodes.NoFilesMatched = 3 -> int
+const Serilog.Sinks.File.Encrypt.Cli.Infrastructure.ExitCodes.NothingDecrypted = 4 -> int
+const Serilog.Sinks.File.Encrypt.Cli.Infrastructure.ExitCodes.NotSealed = 5 -> int
+const Serilog.Sinks.File.Encrypt.Cli.Infrastructure.ExitCodes.RuntimeFailure = 1 -> int
+const Serilog.Sinks.File.Encrypt.Cli.Infrastructure.ExitCodes.Success = 0 -> int
+const Serilog.Sinks.File.Encrypt.Cli.Infrastructure.ExitCodes.UsageError = 2 -> int
+const Serilog.Sinks.File.Encrypt.Cli.IPassphraseResolver.DefaultEnvironmentVariable = "SERILOG_ENCRYPT_PASSPHRASE" -> string!
+override Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.ExecuteAsync(Spectre.Console.Cli.CommandContext! context, Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+override Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Validate(Spectre.Console.Cli.CommandContext! context, Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings! settings) -> Spectre.Console.ValidationResult!
+override Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Execute(Spectre.Console.Cli.CommandContext! context, Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings! settings, System.Threading.CancellationToken cancellationToken) -> int
+override Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.Validate() -> Spectre.Console.ValidationResult!
+override Serilog.Sinks.File.Encrypt.Cli.Commands.GlobalCommandSettings.Validate() -> Spectre.Console.ValidationResult!
+override Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.Equals(object? obj) -> bool
+override Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.GetHashCode() -> int
+override Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.ToString() -> string!
+override Serilog.Sinks.File.Encrypt.Cli.FileReport.Equals(object? obj) -> bool
+override Serilog.Sinks.File.Encrypt.Cli.FileReport.GetHashCode() -> int
+override Serilog.Sinks.File.Encrypt.Cli.FileReport.ToString() -> string!
+override Serilog.Sinks.File.Encrypt.Cli.RunSummary.Equals(object? obj) -> bool
+override Serilog.Sinks.File.Encrypt.Cli.RunSummary.GetHashCode() -> int
+override Serilog.Sinks.File.Encrypt.Cli.RunSummary.ToString() -> string!
+override Serilog.Sinks.File.Encrypt.Cli.SessionReport.Equals(object? obj) -> bool
+override Serilog.Sinks.File.Encrypt.Cli.SessionReport.GetHashCode() -> int
+override Serilog.Sinks.File.Encrypt.Cli.SessionReport.ToString() -> string!
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.DecryptCommand(Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter! writer, System.IO.Abstractions.IFileSystem! fileSystem, Serilog.Sinks.File.Encrypt.Cli.IInputResolver! inputResolver, Serilog.Sinks.File.Encrypt.Cli.IOutputResolver! outputResolver, Serilog.Sinks.File.Encrypt.Cli.IPassphraseResolver! passphraseResolver, Serilog.Sinks.File.Encrypt.Cli.IDecryptReporter! reporter) -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.AuditLogPath.get -> string?
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.AuditLogPath.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.Force.get -> bool
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.Force.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.InputPath.get -> string!
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.InputPath.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.Json.get -> bool
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.Json.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.KeyFile.get -> string!
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.KeyFile.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.KeyId.get -> string!
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.KeyId.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.OutputPath.get -> string?
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.OutputPath.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.PassphraseEnv.get -> string?
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.PassphraseEnv.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.PassphraseFile.get -> string?
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.PassphraseFile.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.RequireSealed.get -> bool
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.RequireSealed.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.Settings() -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.Strict.get -> bool
+Serilog.Sinks.File.Encrypt.Cli.Commands.DecryptCommand.Settings.Strict.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.GenerateCommand(Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter! writer, System.IO.Abstractions.IFileSystem! fileSystem, Serilog.Sinks.File.Encrypt.Cli.IPassphraseResolver! passphraseResolver, Serilog.Sinks.File.Encrypt.Cli.IKeyFileWriter! keyFileWriter) -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.Force.get -> bool
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.Force.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.Format.get -> Serilog.Sinks.File.Encrypt.Models.KeyFormat
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.Format.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.KeySize.get -> int
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.KeySize.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.OutputPath.get -> string!
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.OutputPath.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.PassphraseEnv.get -> string?
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.PassphraseEnv.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.PassphraseFile.get -> string?
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.PassphraseFile.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.Plaintext.get -> bool
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.Plaintext.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GenerateCommand.Settings.Settings() -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GlobalCommandSettings
+Serilog.Sinks.File.Encrypt.Cli.Commands.GlobalCommandSettings.GlobalCommandSettings() -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GlobalCommandSettings.Quiet.get -> bool
+Serilog.Sinks.File.Encrypt.Cli.Commands.GlobalCommandSettings.Quiet.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GlobalCommandSettings.Verbose.get -> bool
+Serilog.Sinks.File.Encrypt.Cli.Commands.GlobalCommandSettings.Verbose.init -> void
+Serilog.Sinks.File.Encrypt.Cli.Commands.GlobalCommandSettings.Verbosity.get -> Serilog.Sinks.File.Encrypt.Cli.Verbosity
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.BlankLine() -> void
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.ConsoleWriter(Spectre.Console.IAnsiConsole! console) -> void
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.Error(System.FormattableString! markup) -> void
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.ErrorConsoleFactory.get -> System.Func<Spectre.Console.IAnsiConsole!>!
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.ErrorConsoleFactory.set -> void
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.Info(Spectre.Console.Rendering.IRenderable! renderable) -> void
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.Info(System.FormattableString! markup) -> void
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.Raw(string! text) -> void
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.UseErrorChannel() -> void
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.Verbose(System.FormattableString! markup) -> void
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.Verbosity.get -> Serilog.Sinks.File.Encrypt.Cli.Verbosity
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.Verbosity.set -> void
+Serilog.Sinks.File.Encrypt.Cli.ConsoleWriter.Warning(System.FormattableString! markup) -> void
+Serilog.Sinks.File.Encrypt.Cli.DecryptReporter
+Serilog.Sinks.File.Encrypt.Cli.DecryptReporter.DecryptReporter(Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter! writer) -> void
+Serilog.Sinks.File.Encrypt.Cli.DecryptReporter.ReportSessions(Serilog.Sinks.File.Encrypt.Cli.FileReport! report) -> void
+Serilog.Sinks.File.Encrypt.Cli.DecryptReporter.ReportSummary(Serilog.Sinks.File.Encrypt.Cli.RunSummary! summary) -> void
+Serilog.Sinks.File.Encrypt.Cli.DecryptReporter.ToJson(Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport! report) -> string!
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.<Clone>$() -> Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport!
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.Deconstruct(out int SchemaVersion, out System.Collections.Generic.IReadOnlyList<Serilog.Sinks.File.Encrypt.Cli.FileReport!>! Files, out Serilog.Sinks.File.Encrypt.Cli.RunSummary! Summary, out int ExitCode) -> void
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.DecryptRunReport(int SchemaVersion, System.Collections.Generic.IReadOnlyList<Serilog.Sinks.File.Encrypt.Cli.FileReport!>! Files, Serilog.Sinks.File.Encrypt.Cli.RunSummary! Summary, int ExitCode) -> void
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.Equals(Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport? other) -> bool
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.ExitCode.get -> int
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.ExitCode.init -> void
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.Files.get -> System.Collections.Generic.IReadOnlyList<Serilog.Sinks.File.Encrypt.Cli.FileReport!>!
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.Files.init -> void
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.SchemaVersion.get -> int
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.SchemaVersion.init -> void
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.Summary.get -> Serilog.Sinks.File.Encrypt.Cli.RunSummary!
+Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.Summary.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileOutcome
+Serilog.Sinks.File.Encrypt.Cli.FileOutcome.Failed = 1 -> Serilog.Sinks.File.Encrypt.Cli.FileOutcome
+Serilog.Sinks.File.Encrypt.Cli.FileOutcome.NothingDecrypted = 3 -> Serilog.Sinks.File.Encrypt.Cli.FileOutcome
+Serilog.Sinks.File.Encrypt.Cli.FileOutcome.Refused = 2 -> Serilog.Sinks.File.Encrypt.Cli.FileOutcome
+Serilog.Sinks.File.Encrypt.Cli.FileOutcome.Success = 0 -> Serilog.Sinks.File.Encrypt.Cli.FileOutcome
+Serilog.Sinks.File.Encrypt.Cli.FileReport
+Serilog.Sinks.File.Encrypt.Cli.FileReport.<Clone>$() -> Serilog.Sinks.File.Encrypt.Cli.FileReport!
+Serilog.Sinks.File.Encrypt.Cli.FileReport.AllSessionsSealed.get -> bool
+Serilog.Sinks.File.Encrypt.Cli.FileReport.AllSessionsSealed.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Deconstruct(out string! Input, out string? Output, out Serilog.Sinks.File.Encrypt.Cli.FileOutcome Outcome, out int DecryptedSessions, out int DecryptedMessages, out int FailedHeaders, out int FailedMessages, out int ResyncAttempts, out bool AllSessionsSealed, out System.Collections.Generic.IReadOnlyList<Serilog.Sinks.File.Encrypt.Cli.SessionReport!>! Sessions, out string? Error) -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.DecryptedMessages.get -> int
+Serilog.Sinks.File.Encrypt.Cli.FileReport.DecryptedMessages.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.DecryptedSessions.get -> int
+Serilog.Sinks.File.Encrypt.Cli.FileReport.DecryptedSessions.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Equals(Serilog.Sinks.File.Encrypt.Cli.FileReport? other) -> bool
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Error.get -> string?
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Error.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.FailedHeaders.get -> int
+Serilog.Sinks.File.Encrypt.Cli.FileReport.FailedHeaders.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.FailedMessages.get -> int
+Serilog.Sinks.File.Encrypt.Cli.FileReport.FailedMessages.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.FileReport(string! Input, string? Output, Serilog.Sinks.File.Encrypt.Cli.FileOutcome Outcome, int DecryptedSessions, int DecryptedMessages, int FailedHeaders, int FailedMessages, int ResyncAttempts, bool AllSessionsSealed, System.Collections.Generic.IReadOnlyList<Serilog.Sinks.File.Encrypt.Cli.SessionReport!>! Sessions, string? Error) -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Input.get -> string!
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Input.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Outcome.get -> Serilog.Sinks.File.Encrypt.Cli.FileOutcome
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Outcome.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Output.get -> string?
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Output.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.ResyncAttempts.get -> int
+Serilog.Sinks.File.Encrypt.Cli.FileReport.ResyncAttempts.init -> void
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Sessions.get -> System.Collections.Generic.IReadOnlyList<Serilog.Sinks.File.Encrypt.Cli.SessionReport!>!
+Serilog.Sinks.File.Encrypt.Cli.FileReport.Sessions.init -> void
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter.BlankLine() -> void
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter.Error(System.FormattableString! markup) -> void
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter.Info(Spectre.Console.Rendering.IRenderable! renderable) -> void
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter.Info(System.FormattableString! markup) -> void
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter.Raw(string! text) -> void
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter.UseErrorChannel() -> void
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter.Verbose(System.FormattableString! markup) -> void
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter.Verbosity.get -> Serilog.Sinks.File.Encrypt.Cli.Verbosity
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter.Verbosity.set -> void
+Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter.Warning(System.FormattableString! markup) -> void
+Serilog.Sinks.File.Encrypt.Cli.IDecryptReporter
+Serilog.Sinks.File.Encrypt.Cli.IDecryptReporter.ReportSessions(Serilog.Sinks.File.Encrypt.Cli.FileReport! report) -> void
+Serilog.Sinks.File.Encrypt.Cli.IDecryptReporter.ReportSummary(Serilog.Sinks.File.Encrypt.Cli.RunSummary! summary) -> void
+Serilog.Sinks.File.Encrypt.Cli.IDecryptReporter.ToJson(Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport! report) -> string!
+Serilog.Sinks.File.Encrypt.Cli.IInputResolver
+Serilog.Sinks.File.Encrypt.Cli.IInputResolver.ResolveFiles(string! inputPath) -> System.Collections.Generic.IReadOnlyList<string!>!
+Serilog.Sinks.File.Encrypt.Cli.IKeyFileWriter
+Serilog.Sinks.File.Encrypt.Cli.IKeyFileWriter.WritePrivateKey(string! path, string! contents) -> void
+Serilog.Sinks.File.Encrypt.Cli.IKeyFileWriter.WritePublicKey(string! path, string! contents) -> void
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.CommandAppConfiguration
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.ExitCodes
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.ServiceCollectionExtensions
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeRegistrar
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeRegistrar.Build() -> Spectre.Console.Cli.ITypeResolver!
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeRegistrar.Register(System.Type! service, System.Type! implementation) -> void
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeRegistrar.RegisterInstance(System.Type! service, object! implementation) -> void
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeRegistrar.RegisterLazy(System.Type! service, System.Func<object!>! factory) -> void
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeRegistrar.TypeRegistrar(Microsoft.Extensions.DependencyInjection.IServiceCollection! builder) -> void
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeResolver
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeResolver.Dispose() -> void
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeResolver.Resolve(System.Type? type) -> object?
+Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeResolver.TypeResolver(System.IServiceProvider! provider) -> void
+Serilog.Sinks.File.Encrypt.Cli.InputResolver
+Serilog.Sinks.File.Encrypt.Cli.InputResolver.InputResolver(System.IO.Abstractions.IFileSystem! fileSystem) -> void
+Serilog.Sinks.File.Encrypt.Cli.InputResolver.ResolveFiles(string! inputPath) -> System.Collections.Generic.IReadOnlyList<string!>!
+Serilog.Sinks.File.Encrypt.Cli.IOutputResolver
+Serilog.Sinks.File.Encrypt.Cli.IOutputResolver.ResolveOutputPath(string! inputFile, string! inputPath, string? outputPath) -> string!
+Serilog.Sinks.File.Encrypt.Cli.IPassphraseResolver
+Serilog.Sinks.File.Encrypt.Cli.IPassphraseResolver.Resolve(string? passphraseFile, string? passphraseEnv, bool confirm) -> string?
+Serilog.Sinks.File.Encrypt.Cli.KeyFileWriter
+Serilog.Sinks.File.Encrypt.Cli.KeyFileWriter.KeyFileWriter(System.IO.Abstractions.IFileSystem! fileSystem, Serilog.Sinks.File.Encrypt.Cli.IConsoleWriter! writer) -> void
+Serilog.Sinks.File.Encrypt.Cli.KeyFileWriter.WritePrivateKey(string! path, string! contents) -> void
+Serilog.Sinks.File.Encrypt.Cli.KeyFileWriter.WritePublicKey(string! path, string! contents) -> void
+Serilog.Sinks.File.Encrypt.Cli.OutputResolver
+Serilog.Sinks.File.Encrypt.Cli.OutputResolver.OutputResolver(System.IO.Abstractions.IFileSystem! fileSystem) -> void
+Serilog.Sinks.File.Encrypt.Cli.OutputResolver.ResolveOutputPath(string! inputFile, string! inputPath, string? outputPath) -> string!
+Serilog.Sinks.File.Encrypt.Cli.PassphraseResolutionException
+Serilog.Sinks.File.Encrypt.Cli.PassphraseResolutionException.PassphraseResolutionException(string! message) -> void
+Serilog.Sinks.File.Encrypt.Cli.PassphraseResolver
+Serilog.Sinks.File.Encrypt.Cli.PassphraseResolver.PassphraseResolver(Spectre.Console.IAnsiConsole! console, System.IO.Abstractions.IFileSystem! fileSystem) -> void
+Serilog.Sinks.File.Encrypt.Cli.PassphraseResolver.Resolve(string? passphraseFile, string? passphraseEnv, bool confirm) -> string?
+Serilog.Sinks.File.Encrypt.Cli.RunSummary
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.<Clone>$() -> Serilog.Sinks.File.Encrypt.Cli.RunSummary!
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.AllSessionsSealed.get -> bool
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.AllSessionsSealed.init -> void
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.Deconstruct(out int Files, out int Succeeded, out int Failed, out int Refused, out int NothingDecrypted, out int TotalMessages, out int TotalResyncAttempts, out bool AllSessionsSealed) -> void
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.Equals(Serilog.Sinks.File.Encrypt.Cli.RunSummary? other) -> bool
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.Failed.get -> int
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.Failed.init -> void
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.Files.get -> int
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.Files.init -> void
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.NothingDecrypted.get -> int
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.NothingDecrypted.init -> void
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.Refused.get -> int
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.Refused.init -> void
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.RunSummary(int Files, int Succeeded, int Failed, int Refused, int NothingDecrypted, int TotalMessages, int TotalResyncAttempts, bool AllSessionsSealed) -> void
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.Succeeded.get -> int
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.Succeeded.init -> void
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.TotalMessages.get -> int
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.TotalMessages.init -> void
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.TotalResyncAttempts.get -> int
+Serilog.Sinks.File.Encrypt.Cli.RunSummary.TotalResyncAttempts.init -> void
+Serilog.Sinks.File.Encrypt.Cli.SessionReport
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.<Clone>$() -> Serilog.Sinks.File.Encrypt.Cli.SessionReport!
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.DeclaredFrameCount.get -> ulong?
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.DeclaredFrameCount.init -> void
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.Deconstruct(out int Index, out int FormatVersion, out string! KeyId, out string! SealStatus, out ulong? DeclaredFrameCount, out int DecryptedMessages, out int FailedMessages) -> void
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.DecryptedMessages.get -> int
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.DecryptedMessages.init -> void
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.Equals(Serilog.Sinks.File.Encrypt.Cli.SessionReport? other) -> bool
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.FailedMessages.get -> int
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.FailedMessages.init -> void
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.FormatVersion.get -> int
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.FormatVersion.init -> void
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.Index.get -> int
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.Index.init -> void
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.KeyId.get -> string!
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.KeyId.init -> void
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.SealStatus.get -> string!
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.SealStatus.init -> void
+Serilog.Sinks.File.Encrypt.Cli.SessionReport.SessionReport(int Index, int FormatVersion, string! KeyId, string! SealStatus, ulong? DeclaredFrameCount, int DecryptedMessages, int FailedMessages) -> void
+Serilog.Sinks.File.Encrypt.Cli.Verbosity
+Serilog.Sinks.File.Encrypt.Cli.Verbosity.Normal = 1 -> Serilog.Sinks.File.Encrypt.Cli.Verbosity
+Serilog.Sinks.File.Encrypt.Cli.Verbosity.Quiet = 0 -> Serilog.Sinks.File.Encrypt.Cli.Verbosity
+Serilog.Sinks.File.Encrypt.Cli.Verbosity.Verbose = 2 -> Serilog.Sinks.File.Encrypt.Cli.Verbosity
+static Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.operator !=(Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport? left, Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport? right) -> bool
+static Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport.operator ==(Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport? left, Serilog.Sinks.File.Encrypt.Cli.DecryptRunReport? right) -> bool
+static Serilog.Sinks.File.Encrypt.Cli.FileReport.operator !=(Serilog.Sinks.File.Encrypt.Cli.FileReport? left, Serilog.Sinks.File.Encrypt.Cli.FileReport? right) -> bool
+static Serilog.Sinks.File.Encrypt.Cli.FileReport.operator ==(Serilog.Sinks.File.Encrypt.Cli.FileReport? left, Serilog.Sinks.File.Encrypt.Cli.FileReport? right) -> bool
+static Serilog.Sinks.File.Encrypt.Cli.Infrastructure.CommandAppConfiguration.CreateRegistrar(System.IO.Abstractions.IFileSystem? fileSystem = null) -> Serilog.Sinks.File.Encrypt.Cli.Infrastructure.TypeRegistrar!
+static Serilog.Sinks.File.Encrypt.Cli.Infrastructure.CommandAppConfiguration.GetConfiguration() -> System.Action<Spectre.Console.Cli.IConfigurator!>!
+static Serilog.Sinks.File.Encrypt.Cli.Infrastructure.ExitCodes.Normalize(int spectreExitCode) -> int
+static Serilog.Sinks.File.Encrypt.Cli.Infrastructure.ServiceCollectionExtensions.AddCliServices(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.IO.Abstractions.IFileSystem? fileSystem = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Serilog.Sinks.File.Encrypt.Cli.RunSummary.operator !=(Serilog.Sinks.File.Encrypt.Cli.RunSummary? left, Serilog.Sinks.File.Encrypt.Cli.RunSummary? right) -> bool
+static Serilog.Sinks.File.Encrypt.Cli.RunSummary.operator ==(Serilog.Sinks.File.Encrypt.Cli.RunSummary? left, Serilog.Sinks.File.Encrypt.Cli.RunSummary? right) -> bool
+static Serilog.Sinks.File.Encrypt.Cli.SessionReport.operator !=(Serilog.Sinks.File.Encrypt.Cli.SessionReport? left, Serilog.Sinks.File.Encrypt.Cli.SessionReport? right) -> bool
+static Serilog.Sinks.File.Encrypt.Cli.SessionReport.operator ==(Serilog.Sinks.File.Encrypt.Cli.SessionReport? left, Serilog.Sinks.File.Encrypt.Cli.SessionReport? right) -> bool

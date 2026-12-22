@@ -1,0 +1,32 @@
+#nullable enable
+override Serilog.Sinks.File.Encrypt.EncryptHooks.OnFileOpened(string! path, System.IO.Stream! underlyingStream, System.Text.Encoding! encoding) -> System.IO.Stream!
+override Serilog.Sinks.File.Encrypt.LogWriter.CanRead.get -> bool
+override Serilog.Sinks.File.Encrypt.LogWriter.CanSeek.get -> bool
+override Serilog.Sinks.File.Encrypt.LogWriter.CanWrite.get -> bool
+override Serilog.Sinks.File.Encrypt.LogWriter.Flush() -> void
+override Serilog.Sinks.File.Encrypt.LogWriter.Length.get -> long
+override Serilog.Sinks.File.Encrypt.LogWriter.Position.get -> long
+override Serilog.Sinks.File.Encrypt.LogWriter.Position.set -> void
+override Serilog.Sinks.File.Encrypt.LogWriter.Read(byte[]! buffer, int offset, int count) -> int
+override Serilog.Sinks.File.Encrypt.LogWriter.Seek(long offset, System.IO.SeekOrigin origin) -> long
+override Serilog.Sinks.File.Encrypt.LogWriter.SetLength(long value) -> void
+override Serilog.Sinks.File.Encrypt.LogWriter.Write(byte[]! buffer, int offset, int count) -> void
+override Serilog.Sinks.File.Encrypt.LogWriter.Write(System.ReadOnlySpan<byte> buffer) -> void
+override Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.Equals(object? obj) -> bool
+override Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.GetHashCode() -> int
+override Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.ToString() -> string!
+Serilog.Sinks.File.Encrypt.EncryptHooks
+Serilog.Sinks.File.Encrypt.EncryptHooks.EncryptHooks(string! publicKey, string! keyId = "") -> void
+Serilog.Sinks.File.Encrypt.LogWriter
+Serilog.Sinks.File.Encrypt.LogWriter.LogWriter(System.IO.Stream! inner, Serilog.Sinks.File.Encrypt.Models.EncryptionOptions! options) -> void
+Serilog.Sinks.File.Encrypt.Models.EncryptionOptions
+Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.<Clone>$() -> Serilog.Sinks.File.Encrypt.Models.EncryptionOptions!
+Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.Deconstruct(out System.Security.Cryptography.RSA! Rsa, out string! KeyId) -> void
+Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.EncryptionOptions(System.Security.Cryptography.RSA! Rsa, string! KeyId = "") -> void
+Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.Equals(Serilog.Sinks.File.Encrypt.Models.EncryptionOptions? other) -> bool
+Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.KeyId.get -> string!
+Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.KeyId.init -> void
+Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.Rsa.get -> System.Security.Cryptography.RSA!
+Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.Rsa.init -> void
+static Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.operator !=(Serilog.Sinks.File.Encrypt.Models.EncryptionOptions? left, Serilog.Sinks.File.Encrypt.Models.EncryptionOptions? right) -> bool
+static Serilog.Sinks.File.Encrypt.Models.EncryptionOptions.operator ==(Serilog.Sinks.File.Encrypt.Models.EncryptionOptions? left, Serilog.Sinks.File.Encrypt.Models.EncryptionOptions? right) -> bool

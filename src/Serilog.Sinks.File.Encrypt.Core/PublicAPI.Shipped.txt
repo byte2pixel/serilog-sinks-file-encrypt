@@ -1,0 +1,11 @@
+#nullable enable
+Serilog.Sinks.File.Encrypt.CryptographicUtils
+Serilog.Sinks.File.Encrypt.Models.KeyFormat
+Serilog.Sinks.File.Encrypt.Models.KeyFormat.Pem = 1 -> Serilog.Sinks.File.Encrypt.Models.KeyFormat
+Serilog.Sinks.File.Encrypt.Models.KeyFormat.Xml = 0 -> Serilog.Sinks.File.Encrypt.Models.KeyFormat
+static readonly Serilog.Sinks.File.Encrypt.CryptographicUtils.MagicBytes -> byte[]!
+static Serilog.Sinks.File.Encrypt.CryptographicUtils.FromString(this System.Security.Cryptography.RSA! rsa, string! key) -> void
+static Serilog.Sinks.File.Encrypt.CryptographicUtils.FromString(this System.Security.Cryptography.RSA! rsa, string! key, System.ReadOnlySpan<char> passphrase) -> void
+static Serilog.Sinks.File.Encrypt.CryptographicUtils.GenerateRsaKeyPair(int keySize = 2048, Serilog.Sinks.File.Encrypt.Models.KeyFormat format = Serilog.Sinks.File.Encrypt.Models.KeyFormat.Pem) -> (string! publicKey, string! privateKey)
+static Serilog.Sinks.File.Encrypt.CryptographicUtils.GenerateRsaKeyPair(int keySize, Serilog.Sinks.File.Encrypt.Models.KeyFormat format, System.ReadOnlySpan<char> passphrase) -> (string! publicKey, string! privateKey)
+static Serilog.Sinks.File.Encrypt.CryptographicUtils.IsEncryptedPem(string! key) -> bool
