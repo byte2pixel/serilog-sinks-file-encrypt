@@ -25,6 +25,13 @@ paths:
 - **Central package management**: `ManagePackageVersionsCentrally` is on. Add or bump
   versions in the `Directory.Packages.props` of the right tree (`src/`, `tests/`,
   `examples/`); `PackageReference` items carry no `Version=`.
+- **Public API baseline**: each packable `src/` project carries Microsoft.CodeAnalysis.PublicApiAnalyzers
+  (build-time only, `PrivateAssets=all`) with `PublicAPI.Shipped.txt` (released surface) and
+  `PublicAPI.Unshipped.txt` (surface added since the last release). Warnings are errors, so a
+  new public member fails the build as RS0016 until it is listed. To add the entries, run
+  `dotnet format analyzers <csproj> --diagnostics RS0016`, which writes them into Unshipped.
+  Removing or changing a Shipped line fails as RS0017 or RS0016; that is a breaking change of a
+  released API, so do not suppress it. At release, Unshipped moves to Shipped (see the release skill).
 - `src/Directory.Build.props` defines the shared shipping config: C# 14, nullable, embedded
   debug symbols + SourceLink, strong-name signing with `resources/serilog-sinks-file-encrypt.snk`,
   Roslynator analyzers, NuGet metadata (logo, readme, MIT license). Changes there affect

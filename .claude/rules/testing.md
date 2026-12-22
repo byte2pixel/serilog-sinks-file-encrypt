@@ -17,10 +17,12 @@ paths:
     scenarios never require touching the frozen fixtures.
   - `TestUtils` — misc helpers.
 
-## Frozen v1 fixtures (critical)
+## Frozen v1 and v2 fixtures (critical)
 
 `tests/Serilog.Sinks.File.Decrypt.Tests/Fixtures/v1/` pins the v1 on-disk format as written
-by the shipping v5.x writer. Full policy in the `README.md` in that folder. Rules:
+by the shipping v5.x writer. `Fixtures/v2/` pins the v2 format as written by the v6.0.0 writer
+and is tested by `V2FixtureTests.cs`, with the same rules. Full policy in the `README.md` in
+each folder. Rules:
 
 - **Never regenerate, edit, re-encode, or reformat any file there.** If regeneration is ever
   truly needed, it must be done from the `5.x` release tag's `LogWriter`.

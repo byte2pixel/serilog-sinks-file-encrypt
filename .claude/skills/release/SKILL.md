@@ -20,6 +20,11 @@ to handle). Never hand-edit version numbers anywhere.
 2. **CHANGELOG** (stable releases): change `## [X.Y.Z] - Unreleased` to the release date
    (`## [X.Y.Z] - YYYY-MM-DD`). Follows Keep a Changelog. Commit via PR if branch protection
    requires it. Previews can release with the section still `Unreleased`.
+   Stable releases also move the public API baseline: in each packable `src/` project
+   (Core, Encrypt, Decrypt, Cli), move every line of `PublicAPI.Unshipped.txt` into
+   `PublicAPI.Shipped.txt` and leave `PublicAPI.Unshipped.txt` with only its `#nullable enable`
+   line. Do this in the same release commit, before the tag, so the released surface is what
+   the baseline pins.
 3. **Confirm with the user** the exact version and target commit — a release is public and
    publishes to nuget.org; it cannot be quietly undone.
 4. **Create the release** (this creates the tag):
