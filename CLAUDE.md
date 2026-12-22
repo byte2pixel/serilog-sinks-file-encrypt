@@ -29,14 +29,14 @@ resources/nuget/                    # Per-package NuGet readme files
 ## Architecture Notes
 
 - **The on-disk format is versioned**: v1 (legacy, read-only), v2 (RSA keys: AAD-bound
-  frames + end-of-log seal) and v3 (ML-KEM keys: v2 frames and seal behind a KEM header). `src/Serilog.Sinks.File.Encrypt.Core/EncryptionConstants.cs` is
+  frames + end-of-log seal) and v3 (ML-KEM or hybrid ML-KEM-768 + P-256 keys: v2 frames and seal behind a KEM header). `src/Serilog.Sinks.File.Encrypt.Core/EncryptionConstants.cs` is
   the source of truth. Any change to bytes on disk is a breaking-compat event — flag it
   explicitly before touching the wire format.
 - **The Encrypt/Decrypt split is deliberate**: sink consumers never pull in decryption code.
   Both depend only on Core; never add a reference between Encrypt and Decrypt.
 - **Core has zero external dependencies** — keep it that way.
-- **`tests/Serilog.Sinks.File.Decrypt.Tests/Fixtures/v1/`, `Fixtures/v2/` and `Fixtures/v3/` are frozen**: never
-  regenerate or modify these files; they are the v1, v2 and v3 backward-compatibility gates (see
+- **`tests/Serilog.Sinks.File.Decrypt.Tests/Fixtures/v1/`, `Fixtures/v2/`, `Fixtures/v3/` and `Fixtures/v3-hybrid/` are frozen**: never
+  regenerate or modify these files; they are the v1, v2, v3 and hybrid-suite backward-compatibility gates (see
   the README in each folder).
 - **Public API is baselined per library project (Core, Encrypt, Decrypt; not the CLI)**: `PublicAPI.Shipped.txt` holds the released
   surface and `PublicAPI.Unshipped.txt` the surface added since the last release. New public

@@ -16,14 +16,20 @@ public static class Pqc
     /// Returns when ML-KEM is available; otherwise skips the test, or fails it when
     /// <see cref="RequireVariable"/> is <c>true</c>.
     /// </summary>
-    public static void RequireOrSkip()
+    public static void RequireOrSkip() => RequireOrSkip(KeyAlgorithm.MLKem768);
+
+    /// <summary>
+    /// Returns when this platform supports <paramref name="algorithm"/>; otherwise skips the test, or
+    /// fails it when <see cref="RequireVariable"/> is <c>true</c>. The hybrid key also needs SHA-3.
+    /// </summary>
+    public static void RequireOrSkip(KeyAlgorithm algorithm)
     {
-        if (MLKem.IsSupported)
+        if (CryptographicUtils.IsAlgorithmSupported(algorithm))
         {
             return;
         }
 
-        string message = "ML-KEM is not supported by this platform's crypto library.";
+        string message = $"{algorithm} is not supported by this platform's crypto library.";
         if (
             string.Equals(
                 Environment.GetEnvironmentVariable(RequireVariable),

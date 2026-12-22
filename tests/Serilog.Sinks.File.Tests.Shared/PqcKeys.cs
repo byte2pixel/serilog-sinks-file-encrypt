@@ -30,6 +30,18 @@ public static class PqcKeys
 #pragma warning restore SYSLIB5006
     }
 
+    /// <summary>
+    /// Hybrid public key text: the ML-KEM-768 SubjectPublicKeyInfo block, then the P-256 one.
+    /// </summary>
+    public static string HybridPublicPem(MLKem mlKem, ECDiffieHellman ecdh) =>
+        ExportPublicPem(mlKem) + "\n" + ecdh.ExportSubjectPublicKeyInfoPem();
+
+    /// <summary>
+    /// Hybrid private key text: the ML-KEM-768 PKCS#8 block, then the P-256 one.
+    /// </summary>
+    public static string HybridPrivatePem(MLKem mlKem, ECDiffieHellman ecdh) =>
+        ExportPrivatePem(mlKem) + "\n" + ecdh.ExportPkcs8PrivateKeyPem();
+
     /// <summary>The key algorithm as the library names it.</summary>
     public static KeyAlgorithm AlgorithmOf(MLKem key) =>
         key.Algorithm == MLKemAlgorithm.MLKem768 ? KeyAlgorithm.MLKem768 : KeyAlgorithm.MLKem1024;

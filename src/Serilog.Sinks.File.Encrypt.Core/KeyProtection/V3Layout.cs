@@ -22,6 +22,12 @@ internal static class V3Layout
     public const ushort SuiteMLKem1024 = 0x0102;
 
     /// <summary>
+    /// Suite id of the hybrid MLKEM768-ECDH-P256-SHA3-256 session-key protection: ML-KEM-768 and
+    /// ECDH on P-256 joined by the IETF composite ML-KEM combiner (see <see cref="CompositeKem"/>).
+    /// </summary>
+    public const ushort SuiteMLKem768WithECDiffieHellmanP256 = 0x0201;
+
+    /// <summary>
     /// Suite id reserved for RSA-OAEP. RSA keys write v2, so a v3 header never carries it; a reader
     /// rejects it as unsupported instead of treating it as unknown.
     /// </summary>

@@ -27,7 +27,7 @@ public sealed record SessionResult
 
     /// <summary>
     /// The algorithm that protected the session's AES key: <see cref="KeyAlgorithm.Rsa"/> for v1 and v2
-    /// sessions, an ML-KEM algorithm for v3 sessions.
+    /// sessions, an ML-KEM or hybrid algorithm for v3 sessions.
     /// </summary>
     public KeyAlgorithm KeyAlgorithm { get; init; }
 

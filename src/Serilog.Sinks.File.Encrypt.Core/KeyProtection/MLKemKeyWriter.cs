@@ -1,28 +1,24 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using Serilog.Sinks.File.Encrypt.Models;
 
 namespace Serilog.Sinks.File.Encrypt.KeyProtection;
 
 /// <summary>
-/// Protects a session by encapsulating a fresh shared secret to the log's ML-KEM public key and
-/// deriving the AES key, nonce and key check from it (see <see cref="V3Layout"/>). Writes the v3 header.
+/// Protects a session by encapsulating a fresh shared secret to the log's ML-KEM or hybrid public key
+/// and deriving the AES key, nonce and key check from it (see <see cref="V3Layout"/>). Writes the v3 header.
 /// </summary>
 internal sealed class MLKemKeyWriter : IKeyProtectionWriter
 {
-    private readonly MLKemSuite _suite;
-    private readonly byte[] _encapsulationKey;
+    private readonly KemPublicKey _key;
 
     /// <summary>
-    /// Initializes the writer from an ML-KEM encapsulation (public) key.
+    /// Initializes the writer from a v3 suite's public key.
     /// </summary>
-    /// <param name="algorithm">The ML-KEM parameter set of the key.</param>
-    /// <param name="encapsulationKey">The raw FIPS 203 encapsulation key.</param>
-    internal MLKemKeyWriter(KeyAlgorithm algorithm, byte[] encapsulationKey)
+    /// <param name="key">The public key; its suite names the header's suite id.</param>
+    internal MLKemKeyWriter(KemPublicKey key)
     {
-        _suite = MLKemSuite.For(algorithm);
-        _encapsulationKey = encapsulationKey;
+        _key = key;
     }
 
     /// <inheritdoc />
@@ -42,14 +38,7 @@ internal sealed class MLKemKeyWriter : IKeyProtectionWriter
             );
         }
 
-        // A key instance is imported per session instead of shared: the BCL does not promise that one
-        // instance is safe for concurrent use, and importing a public key is cheap next to a file open.
-        byte[] encapsulation;
-        byte[] sharedSecret;
-        using (MLKem key = MLKem.ImportEncapsulationKey(_suite.ParameterSet, _encapsulationKey))
-        {
-            key.Encapsulate(out encapsulation, out sharedSecret);
-        }
+        _key.Encapsulate(out byte[] encapsulation, out byte[] sharedSecret);
 
         // header = suite | key id | no extensions | encapsulation | key check; the key check is last
         // because it depends on the hash of everything before it.
@@ -63,7 +52,7 @@ internal sealed class MLKemKeyWriter : IKeyProtectionWriter
         byte[] headerBody = new byte[prefixLength + V3Layout.KeyCheckLength];
         Span<byte> body = headerBody;
         int offset = 0;
-        BinaryPrimitives.WriteUInt16BigEndian(body[offset..], _suite.Id);
+        BinaryPrimitives.WriteUInt16BigEndian(body[offset..], _key.Suite.Id);
         offset += sizeof(ushort);
         body[offset++] = (byte)keyIdBytes.Length;
         keyIdBytes.CopyTo(body[offset..]);

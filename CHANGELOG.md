@@ -24,6 +24,14 @@ resist a future quantum attacker who recorded the files. Requires a platform wit
 - RSA keys keep writing v2, byte-identical to 6.x. A reader reads v1, v2 and v3 files, including one file holding all three.
 - The 0x0001 RSA-OAEP suite id is reserved in v3 and never emitted; unknown suites and unknown critical header extensions are rejected.
 
+#### Hybrid ML-KEM-768 + P-256 keys ([#141](https://github.com/byte2pixel/serilog-sinks-file-encrypt/issues/141))
+
+A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session stays confidential while either algorithm holds. It is the IETF composite KEM MLKEM768-ECDH-P256-SHA3-256 (draft-ietf-lamps-pq-composite-kem), built from .NET 10 primitives and checked against the draft's test vectors, and it writes v3 sessions with suite `0x0201`. It needs ML-KEM and SHA-3, which the same platforms provide.
+
+- New `KeyAlgorithm.MLKem768WithECDiffieHellmanP256`. `CryptographicUtils.GenerateKeyPair` writes a hybrid key as two standard PEM blocks per file, the ML-KEM-768 key first and the P-256 key second, each passphrase-encrypted when a passphrase is given.
+- `EncryptionKey.FromPem` and `EncryptHooks(string)` recognize the two-block key text, and the new `EncryptionKey.FromMLKemWithECDiffieHellman` takes the two keys directly. Any other mix of ML-KEM and elliptic-curve blocks (another curve, ML-KEM-1024, the other order, a third block) is rejected at construction with `NotSupportedException`.
+- `LocalKeyProvider` loads plain and passphrase-encrypted hybrid private keys. A key with either half wrong fails at the session header.
+
 ### ⚠️ Breaking Changes
 
 #### `DecryptionOptions.KeyProvider` is no longer required

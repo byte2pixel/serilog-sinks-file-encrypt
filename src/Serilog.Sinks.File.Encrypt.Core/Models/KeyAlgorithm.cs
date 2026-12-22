@@ -22,4 +22,12 @@ public enum KeyAlgorithm
     /// Larger keys and encapsulations than <see cref="MLKem768"/>, for CNSA 2.0 policies.
     /// </summary>
     MLKem1024 = 2,
+
+    /// <summary>
+    /// Hybrid ML-KEM-768 and ECDH on P-256, joined as the IETF composite ML-KEM algorithm
+    /// MLKEM768-ECDH-P256-SHA3-256, written in the v3 format. A session stays confidential while
+    /// either algorithm holds, so a flaw found later in ML-KEM alone does not expose the logs.
+    /// Key files hold two PEM blocks: the ML-KEM-768 key, then the P-256 key.
+    /// </summary>
+    MLKem768WithECDiffieHellmanP256 = 3,
 }
