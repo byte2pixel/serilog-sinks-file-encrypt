@@ -19,29 +19,32 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a dictionary of key IDs
-    /// and their corresponding RSA private keys in string format. ML-KEM keys go through the overload that takes key pairs.
+    /// and their corresponding RSA or ML-KEM private keys in string format. A dictionary holds one key per key ID; use the
+    /// <see cref="LocalKeyProvider(IEnumerable{KeyValuePair{string, string}}, string)"/> overload to hold an RSA and an ML-KEM key under the same key ID.
     /// </summary>
-    /// <param name="keyMap">A dictionary mapping key IDs to their corresponding RSA private keys in string format.
-    /// The keys in the dictionary represent the key IDs that will be used to look up the RSA keys for decryption,
-    /// and the values are the RSA private keys in a format that can be parsed by the RSA class (e.g. XML, PEM format).
+    /// <param name="keyMap">A dictionary mapping key IDs to their corresponding private keys in string format.
+    /// The keys in the dictionary represent the key IDs that will be used to look up the keys for decryption,
+    /// and the values are RSA private keys (XML or PEM) or ML-KEM private keys (PKCS#8 PEM).
     /// </param>
     /// <exception cref="ArgumentNullException">Thrown if the provided keyMap is null.</exception>
     /// <exception cref="ArgumentException">Thrown if the provided keyMap is empty</exception>
-    /// <exception cref="CryptographicException">Thrown if any of the RSA keys in the keyMap are invalid or cannot be parsed.</exception>
+    /// <exception cref="CryptographicException">Thrown if any of the keys in the keyMap are invalid or cannot be parsed.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown if a key is ML-KEM and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(Dictionary<string, string> keyMap)
         : this(keyMap, passphrase: null) { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a dictionary of key IDs
-    /// and their corresponding RSA private keys, where keys may be passphrase-encrypted PKCS#8 PEM
+    /// and their corresponding RSA or ML-KEM private keys, where keys may be passphrase-encrypted PKCS#8 PEM
     /// (<c>ENCRYPTED PRIVATE KEY</c> blocks). The same passphrase is applied to every encrypted key
     /// in the map; unencrypted keys ignore it.
     /// </summary>
-    /// <param name="keyMap">A dictionary mapping key IDs to their corresponding RSA private keys in string format.</param>
+    /// <param name="keyMap">A dictionary mapping key IDs to their corresponding private keys in string format.</param>
     /// <param name="passphrase">The passphrase for encrypted keys, or null when no key is encrypted.</param>
     /// <exception cref="ArgumentNullException">Thrown if the provided keyMap is null.</exception>
     /// <exception cref="ArgumentException">Thrown if the provided keyMap is empty</exception>
-    /// <exception cref="CryptographicException">Thrown if any RSA key is invalid, encrypted without a passphrase, or the passphrase is wrong.</exception>
+    /// <exception cref="CryptographicException">Thrown if any key is invalid, encrypted without a passphrase, or the passphrase is wrong.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown if a key is ML-KEM and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(Dictionary<string, string> keyMap, string? passphrase)
     {
         ArgumentNullException.ThrowIfNull(keyMap);
@@ -83,23 +86,25 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a single RSA key.
+    /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a single RSA or ML-KEM key.
     /// </summary>
     /// <param name="keyId">The key id associated with the private key.</param>
-    /// <param name="privateKey">The RSA private key in XML or PEM format.</param>
-    /// <exception cref="CryptographicException">Thrown if the RSA key is invalid or cannot be parsed.</exception>
+    /// <param name="privateKey">The private key: RSA in XML or PEM format, or ML-KEM as PKCS#8 PEM.</param>
+    /// <exception cref="CryptographicException">Thrown if the key is invalid or cannot be parsed.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown if the key is ML-KEM and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(string keyId, string privateKey)
         : this(keyId, privateKey, passphrase: null) { }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a single RSA key
+    /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a single RSA or ML-KEM key
     /// that may be a passphrase-encrypted PKCS#8 PEM (<c>ENCRYPTED PRIVATE KEY</c> block).
     /// An unencrypted key ignores the passphrase.
     /// </summary>
     /// <param name="keyId">The key id associated with the private key.</param>
-    /// <param name="privateKey">The RSA private key in XML or PEM format, optionally encrypted.</param>
+    /// <param name="privateKey">The private key: RSA in XML or PEM format, or ML-KEM as PKCS#8 PEM, optionally encrypted.</param>
     /// <param name="passphrase">The passphrase for an encrypted key, or null when the key is unencrypted.</param>
-    /// <exception cref="CryptographicException">Thrown if the RSA key is invalid, encrypted without a passphrase, or the passphrase is wrong.</exception>
+    /// <exception cref="CryptographicException">Thrown if the key is invalid, encrypted without a passphrase, or the passphrase is wrong.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown if the key is ML-KEM and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(string keyId, string privateKey, string? passphrase)
     {
         AddKey(keyId, privateKey, passphrase);
