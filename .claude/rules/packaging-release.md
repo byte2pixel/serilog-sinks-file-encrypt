@@ -32,6 +32,11 @@ paths:
   `dotnet format analyzers <csproj> --diagnostics RS0016`, which writes them into Unshipped.
   Removing or changing a Shipped line fails as RS0017 or RS0016; that is a breaking change of a
   released API, so do not suppress it. At release, Unshipped moves to Shipped (see the release skill).
+  To make a deliberate removal or signature change, keep the Shipped line exactly as it is and
+  record the old line in `PublicAPI.Unshipped.txt` with a `*REMOVED*` prefix (a changed signature
+  also gets its new line as a normal entry). Never edit a Shipped line to get the build green;
+  Shipped changes only at release. Verified in Core: a removed member with its `*REMOVED*` entry
+  no longer fails as RS0017.
 - `src/Directory.Build.props` defines the shared shipping config: C# 14, nullable, embedded
   debug symbols + SourceLink, strong-name signing with `resources/serilog-sinks-file-encrypt.snk`,
   Roslynator analyzers, NuGet metadata (logo, readme, MIT license). Changes there affect

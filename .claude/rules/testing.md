@@ -25,7 +25,8 @@ and is tested by `V2FixtureTests.cs`, with the same rules. Full policy in the `R
 each folder. Rules:
 
 - **Never regenerate, edit, re-encode, or reformat any file there.** If regeneration is ever
-  truly needed, it must be done from the `5.x` release tag's `LogWriter`.
+  truly needed, it must be done from the commit that wrote that folder, which its README names
+  (the `5.x` writer for `Fixtures/v1/`, the v6.0.0 writer for `Fixtures/v2/`).
 - `.gitattributes` marks fixtures `-text` and `.gitignore` carries a negation for
   `tests/**/Fixtures/**/*.log` — don't "clean up" either; the `*.expected.txt` comparisons
   are byte-exact and CRLF normalization breaks them.
