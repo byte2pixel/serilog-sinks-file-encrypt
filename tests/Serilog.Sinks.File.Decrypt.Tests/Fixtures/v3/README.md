@@ -1,13 +1,13 @@
 # v3-format fixture files
 
 These files pin the **v3 on-disk format** (ML-KEM session-key protection) as produced by the first
-writer that emitted it, built on top of commit `2b3bcf3`. They are the backward-compatibility gate
+writer that emitted it, added by the commit that introduces this folder. They are the backward-compatibility gate
 for v3: every later reader, and every later writer that still emits v3, must keep decrypting them
 byte-for-byte forever.
 
 Do **not** regenerate these files with a newer writer. If the v3 writer ever changes its bytes, the
 change is a format break, not a fixture update. If the fixtures ever need to be regenerated, check
-out the commit above and use `LogWriter` from there.
+out the commit that added this folder (`git log --diff-filter=A -- tests/Serilog.Sinks.File.Decrypt.Tests/Fixtures/v3`) and use `LogWriter` from there.
 
 | File | Contents |
 |---|---|

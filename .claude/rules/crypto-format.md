@@ -56,8 +56,8 @@ values from memory.
 
 ## Rules for changing the format
 
-- Any change to bytes on disk requires a **new format version** (v3): add a new constant,
-  bump `CurrentFormatVersion`, keep readers for every old version, and add frozen fixtures
+- Any change to bytes on disk requires a **new format version** (v4 next): add a new constant,
+  point the writer at it, keep readers for every old version, and add frozen fixtures
   for the outgoing version before the old writer disappears. Never mutate the meaning of an
   existing version.
 - Threat-model limits are documented (v1: issue #82 / PR #92; v2: issue #83 / PR #93). An

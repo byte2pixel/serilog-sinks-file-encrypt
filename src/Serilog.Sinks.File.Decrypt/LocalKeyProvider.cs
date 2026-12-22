@@ -19,7 +19,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a dictionary of key IDs
-    /// and their corresponding RSA private keys in string format.
+    /// and their corresponding RSA private keys in string format. ML-KEM keys go through the overload that takes key pairs.
     /// </summary>
     /// <param name="keyMap">A dictionary mapping key IDs to their corresponding RSA private keys in string format.
     /// The keys in the dictionary represent the key IDs that will be used to look up the RSA keys for decryption,
@@ -47,7 +47,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
         ArgumentNullException.ThrowIfNull(keyMap);
         if (keyMap.Count == 0)
         {
-            throw new ArgumentException("No RSA private key found.");
+            throw new ArgumentException("No private key found.");
         }
 
         foreach ((string key, string privateKey) in keyMap)
@@ -107,7 +107,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
 
     /// <summary>
     /// Imports a private key into the cache that matches its algorithm. An ML-KEM PKCS#8 key is
-    /// recognized by its OID; an encrypted key hides its OID, so ML-KEM is tried first and RSA second.
+    /// recognized by its OID; an encrypted key hides its OID, so RSA is tried first and ML-KEM second.
     /// </summary>
     private void AddKey(string keyId, string privateKey, string? passphrase)
     {
@@ -128,27 +128,44 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
             return;
         }
 
-        if (
-            CryptographicUtils.IsEncryptedPem(privateKey)
-            && passphrase is not null
-            && MLKem.IsSupported
-        )
+        if (!CryptographicUtils.IsEncryptedPem(privateKey) || passphrase is null)
         {
-            MLKem? kem = TryImportEncryptedMLKem(privateKey, passphrase);
-            if (kem is not null)
-            {
-                AddKemKey(
-                    keyId,
-                    kem.Algorithm == MLKemAlgorithm.MLKem768
-                        ? KeyAlgorithm.MLKem768
-                        : KeyAlgorithm.MLKem1024,
-                    kem
-                );
-                return;
-            }
+            _rsaKeyCache.Add(keyId, ImportKey(keyId, privateKey, passphrase));
+            return;
         }
 
-        _rsaKeyCache.Add(keyId, ImportKey(keyId, privateKey, passphrase));
+        // An encrypted PKCS#8 key hides its algorithm, and each import attempt runs the full key
+        // derivation. RSA goes first so existing RSA keys pay no extra derivation.
+        CryptographicException rsaFailure;
+        try
+        {
+            _rsaKeyCache.Add(keyId, ImportKey(keyId, privateKey, passphrase));
+            return;
+        }
+        catch (CryptographicException ex)
+        {
+            rsaFailure = ex;
+        }
+
+        MLKem? kem = MLKem.IsSupported ? TryImportEncryptedMLKem(privateKey, passphrase) : null;
+        if (kem is null)
+        {
+            string platform = MLKem.IsSupported
+                ? ""
+                : " ML-KEM is not supported on this platform (it needs Windows 11 24H2 / Windows Server 2025 or Linux with OpenSSL 3.5+).";
+            throw new CryptographicException(
+                $"Invalid key for key ID '{keyId}': it is neither a valid RSA key ({rsaFailure.Message}) nor a valid ML-KEM key; check the passphrase.{platform}",
+                rsaFailure
+            );
+        }
+
+        AddKemKey(
+            keyId,
+            kem.Algorithm == MLKemAlgorithm.MLKem768
+                ? KeyAlgorithm.MLKem768
+                : KeyAlgorithm.MLKem1024,
+            kem
+        );
     }
 
     private void AddKemKey(string keyId, KeyAlgorithm algorithm, MLKem key)
@@ -212,7 +229,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
                 || ex.GetType().Name.Contains("CryptographicException")
             )
         {
-            // Not an ML-KEM key, or a wrong passphrase: the RSA import that follows reports either.
+            // Not an ML-KEM key, or a wrong passphrase: the caller reports it together with the RSA failure.
             return null;
         }
     }
@@ -308,7 +325,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     {
         _rsaKeyCache.TryGetValue(keyId, out RSA? rsa);
         return rsa == null
-            ? throw new InvalidOperationException("No RSA private key found.")
+            ? throw new InvalidOperationException("No private key found.")
             : Task.FromResult(rsa.KeySize);
     }
 

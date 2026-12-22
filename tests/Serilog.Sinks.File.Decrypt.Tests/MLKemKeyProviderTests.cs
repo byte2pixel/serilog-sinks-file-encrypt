@@ -125,7 +125,13 @@ public sealed class MLKemKeyProviderTests
             Passphrase
         );
 
-        Should.Throw<CryptographicException>(() => new LocalKeyProvider("k", privateKey, "wrong"));
+        CryptographicException ex = Should.Throw<CryptographicException>(() =>
+            new LocalKeyProvider("k", privateKey, "wrong")
+        );
+
+        // Both algorithms are named, so a wrong passphrase on an ML-KEM key is not reported as an RSA-only failure.
+        ex.Message.ShouldContain("neither a valid RSA key");
+        ex.Message.ShouldContain("ML-KEM");
     }
 
     [Fact]

@@ -322,9 +322,9 @@ public static class CryptographicUtils
         };
 
     /// <summary>
-    /// Generates a key pair for <paramref name="algorithm"/> as PEM text: a SubjectPublicKeyInfo public
-    /// key for log producers and a PKCS#8 private key for readers. RSA keys are 3072 bits. ML-KEM
-    /// private keys are stored in seed form, the compact standard encoding.
+    /// Generates a key pair for <paramref name="algorithm"/> as PEM text. RSA keys are 3072 bits and use
+    /// the encodings of <c>GenerateRsaKeyPair</c> (PKCS#1, or an encrypted PKCS#8 private key with a passphrase). ML-KEM keys
+    /// use a SubjectPublicKeyInfo public key and a PKCS#8 private key in seed form, the compact standard encoding.
     /// </summary>
     /// <param name="algorithm">The key algorithm. ML-KEM keys write the v3 format; RSA keys write v2.</param>
     /// <param name="passphrase">

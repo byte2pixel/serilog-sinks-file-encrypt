@@ -47,12 +47,13 @@ public class EncryptHooks : FileLifecycleHooks
     private readonly string _keyId;
 
     /// <summary>
-    /// Creates a new instance of <see cref="EncryptHooks"/> with the provided RSA public key.
+    /// Creates a new instance of <see cref="EncryptHooks"/> with the provided public key, RSA or ML-KEM.
     /// </summary>
     /// <param name="publicKey">The public key: RSA in XML or PEM format, or an ML-KEM-768 or ML-KEM-1024 PEM. Use <see cref="CryptographicUtils.GenerateRsaKeyPair(int, KeyFormat)"/> to generate keys.</param>
     /// <param name="keyId">Optional key ID to include in the header for key rotation. Default is an empty string. Max 32 bytes for RSA keys (v2) and 255 bytes for ML-KEM keys (v3).</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="publicKey"/> or <paramref name="keyId"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="publicKey"/> is empty or whitespace, or when <paramref name="keyId"/> exceeds 32 bytes when UTF-8 encoded.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="publicKey"/> is empty or whitespace, or when <paramref name="keyId"/> exceeds the key's limit (32 bytes for RSA, 255 for ML-KEM) when UTF-8 encoded.</exception>
+    /// <exception cref="NotSupportedException">Thrown when <paramref name="publicKey"/> is an ML-KEM-512 key, which is not supported.</exception>
     /// <exception cref="FormatException">Thrown when <paramref name="publicKey"/> is in an invalid format.</exception>
     /// <exception cref="CryptographicException">Thrown when the key format is invalid, cannot be parsed, or is too small.</exception>
     /// <exception cref="PlatformNotSupportedException">Thrown when <paramref name="publicKey"/> is an ML-KEM key and this platform has no ML-KEM support.</exception>
@@ -81,7 +82,7 @@ public class EncryptHooks : FileLifecycleHooks
     /// <param name="keyId">Optional key ID to include in the header for key rotation. Default is an empty string. Max 32 bytes for RSA keys (v2) and 255 bytes for ML-KEM keys (v3).</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="key"/> or <paramref name="keyId"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="keyId"/> is longer than the key's format allows when UTF-8 encoded.</exception>
-    // The overloads differ by their first parameter's type, so a call never becomes ambiguous.
+    // A bare null literal binds to both overloads, so callers cast it; the overloads otherwise never clash.
 #pragma warning disable RS0026
     public EncryptHooks(EncryptionKey key, string keyId = "")
 #pragma warning restore RS0026

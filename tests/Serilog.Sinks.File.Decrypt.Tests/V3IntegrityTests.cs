@@ -2,8 +2,8 @@ namespace Serilog.Sinks.File.Decrypt.Tests;
 
 /// <summary>
 /// End-to-end integrity tests for the v3 format: the header (suite, key id, extensions, encapsulation,
-/// key check) and the frames and seal that bind its hash. Sessions come from the real writer unless a
-/// test needs a header the writer never emits, which <see cref="V3TestSessionBuilder"/> builds from the specification.
+/// key check) and the frames and seal that bind its hash. Sessions come from the spec-typed V3TestSessionBuilder, not the real writer, so a writer bug cannot hide a reader bug,
+/// and a header the writer never emits can be built from the specification.
 /// </summary>
 public sealed class V3IntegrityTests : IDisposable
 {
