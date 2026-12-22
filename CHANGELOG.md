@@ -9,7 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [7.0.0] - Unreleased
 
+### Added
+
+#### v3 on-disk format with ML-KEM session-key protection ([#141](https://github.com/byte2pixel/serilog-sinks-file-encrypt/issues/141))
+
+ML-KEM-768 and ML-KEM-1024 public keys now protect the session key, so logs written today
+resist a future quantum attacker who recorded the files. Requires a platform with ML-KEM
+(.NET 10 with Windows 11 or OpenSSL 3.5+); elsewhere construction throws `PlatformNotSupportedException`.
+
+- New `EncryptionKey` (`FromPem`, `FromRsa`, `FromMLKem`) with `EncryptHooks` and `LogWriter` overloads. `EncryptHooks(string)` detects an ML-KEM PEM on its own.
+- New `KeyAlgorithm` enum, `CryptographicUtils.GenerateKeyPair` (optional passphrase) and `CryptographicUtils.IsAlgorithmSupported`.
+- New `IKemKeyProvider` and `KemDecapsulationRequest`; `LocalKeyProvider` implements it, loads plain and encrypted PKCS#8 ML-KEM keys, and can hold an RSA and an ML-KEM key under one key id. `DecryptionOptions.KemKeyProvider` is new, `SessionResult.KeyAlgorithm` reports the algorithm.
+- The v3 header carries a key check, so a wrong key fails at the header, not on the first frame. Frames and the seal are exactly as v2.
+- RSA keys keep writing v2, byte-identical to 6.x. A reader reads v1, v2 and v3 files, including one file holding all three.
+- The 0x0001 RSA-OAEP suite id is reserved in v3 and never emitted; unknown suites and unknown critical header extensions are rejected.
+
 ### ⚠️ Breaking Changes
+
+#### `DecryptionOptions.KeyProvider` is no longer required
+
+`KeyProvider` is now nullable so ML-KEM-only readers can omit it. Supply at least one of `KeyProvider` or `KemKeyProvider`. Reading an RSA file without a `KeyProvider` throws `InvalidOperationException`. Code that dereferences `options.KeyProvider` needs a null check, and `new EncryptHooks(null)` is now ambiguous between the two constructors (cast the argument).
 
 #### .NET 8.0 target removed
 

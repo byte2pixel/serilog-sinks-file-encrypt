@@ -11,17 +11,13 @@ public class FrameWriterTests
         byte[] header = [1, 2, 3, 4];
 
         // Act
-        ReadOnlySpan<byte> keyIdBytes = Guid.NewGuid().ToByteArray().AsSpan();
         Span<byte> destination =
-            stackalloc byte[
-                CryptographicUtils.MagicBytes.Length + 1 + keyIdBytes.Length + header.Length
-            ];
-        int written = frameWriter.WriteHeader(destination, Version, keyIdBytes, header);
+            stackalloc byte[CryptographicUtils.MagicBytes.Length + 1 + header.Length];
+        int written = frameWriter.WriteHeader(destination, Version, header);
 
         // Assert
         byte[] expectedOutput = CryptographicUtils
             .MagicBytes.Concat([Version])
-            .Concat(keyIdBytes.ToArray())
             .Concat(header)
             .ToArray();
 

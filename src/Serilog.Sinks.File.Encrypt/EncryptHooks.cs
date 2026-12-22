@@ -43,17 +43,20 @@ namespace Serilog.Sinks.File.Encrypt;
 public class EncryptHooks : FileLifecycleHooks
 {
     private static readonly ConcurrentDictionary<string, RSA> _rsaCache = new();
-    private readonly EncryptionOptions _encryptionOptions;
+    private readonly EncryptionKey _key;
+    private readonly string _keyId;
 
     /// <summary>
-    /// Creates a new instance of <see cref="EncryptHooks"/> with the provided RSA public key.
+    /// Creates a new instance of <see cref="EncryptHooks"/> with the provided public key, RSA or ML-KEM.
     /// </summary>
-    /// <param name="publicKey">The RSA public key in XML or PEM format. Use <see cref="CryptographicUtils.GenerateRsaKeyPair(int, KeyFormat)"/> to generate keys.</param>
-    /// <param name="keyId">Optional key ID to include in the header for key rotation. Default is an empty string. Max 32 bytes.</param>
+    /// <param name="publicKey">The public key: RSA in XML or PEM format, or an ML-KEM-768 or ML-KEM-1024 PEM. Use <see cref="CryptographicUtils.GenerateRsaKeyPair(int, KeyFormat)"/> to generate keys.</param>
+    /// <param name="keyId">Optional key ID to include in the header for key rotation. Default is an empty string. Max 32 bytes for RSA keys (v2) and 255 bytes for ML-KEM keys (v3).</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="publicKey"/> or <paramref name="keyId"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="publicKey"/> is empty or whitespace, or when <paramref name="keyId"/> exceeds 32 bytes when UTF-8 encoded.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="publicKey"/> is empty or whitespace, or when <paramref name="keyId"/> exceeds the key's limit (32 bytes for RSA, 255 for ML-KEM) when UTF-8 encoded.</exception>
+    /// <exception cref="NotSupportedException">Thrown when <paramref name="publicKey"/> is an ML-KEM-512 key, which is not supported.</exception>
     /// <exception cref="FormatException">Thrown when <paramref name="publicKey"/> is in an invalid format.</exception>
     /// <exception cref="CryptographicException">Thrown when the key format is invalid, cannot be parsed, or is too small.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown when <paramref name="publicKey"/> is an ML-KEM key and this platform has no ML-KEM support.</exception>
     /// <remarks>
     /// The public key is loaded and validated during construction.
     /// </remarks>
@@ -69,23 +72,48 @@ public class EncryptHooks : FileLifecycleHooks
     /// </code>
     /// </example>
     public EncryptHooks(string publicKey, string keyId = "")
+        : this(LoadKey(publicKey), keyId) { }
+
+    /// <summary>
+    /// Creates a new instance of <see cref="EncryptHooks"/> from an <see cref="EncryptionKey"/>,
+    /// which can be an RSA or an ML-KEM public key.
+    /// </summary>
+    /// <param name="key">The public key that protects each session.</param>
+    /// <param name="keyId">Optional key ID to include in the header for key rotation. Default is an empty string. Max 32 bytes for RSA keys (v2) and 255 bytes for ML-KEM keys (v3).</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="key"/> or <paramref name="keyId"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="keyId"/> is longer than the key's format allows when UTF-8 encoded.</exception>
+    // A bare null literal binds to both overloads, so callers cast it; the overloads otherwise never clash.
+#pragma warning disable RS0026
+    public EncryptHooks(EncryptionKey key, string keyId = "")
+#pragma warning restore RS0026
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(publicKey);
+        ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(keyId);
 
         // Validate the keyId length up front so misconfiguration fails at logger construction
         // rather than on the first log write, deep inside Serilog's write path.
         int keyIdByteLength = Encoding.UTF8.GetByteCount(keyId);
-        if (keyIdByteLength > HeaderMetadata.KeyIdLength)
+        if (keyIdByteLength > key.MaxKeyIdLength)
         {
             throw new ArgumentException(
-                $"KeyId is too long for the header format. Maximum length is {HeaderMetadata.KeyIdLength} bytes, but was {keyIdByteLength} bytes.",
+                $"KeyId is too long for the header format. Maximum length is {key.MaxKeyIdLength} bytes, but was {keyIdByteLength} bytes.",
                 nameof(keyId)
             );
         }
 
-        RSA rsa = _rsaCache.GetOrAdd(publicKey, CreateRsaFromString);
-        _encryptionOptions = new EncryptionOptions(rsa, keyId);
+        _key = key;
+        _keyId = keyId;
+    }
+
+    private static EncryptionKey LoadKey(string publicKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(publicKey);
+
+        // ML-KEM keys are recognized by their PEM contents; everything else is an RSA key, which
+        // is parsed once per distinct key text and then shared.
+        return PqcKeyText.TryGetMLKemAlgorithm(publicKey, out _)
+            ? EncryptionKey.FromPem(publicKey)
+            : EncryptionKey.FromRsa(_rsaCache.GetOrAdd(publicKey, CreateRsaFromString));
     }
 
     private static RSA CreateRsaFromString(string publicKey)
@@ -110,6 +138,6 @@ public class EncryptHooks : FileLifecycleHooks
     /// </remarks>
     public override Stream OnFileOpened(string path, Stream underlyingStream, Encoding encoding)
     {
-        return new LogWriter(underlyingStream, _encryptionOptions);
+        return new LogWriter(underlyingStream, _key, _keyId);
     }
 }

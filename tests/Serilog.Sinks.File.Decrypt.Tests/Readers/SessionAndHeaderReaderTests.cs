@@ -93,7 +93,7 @@ public sealed class SessionAndHeaderReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task GivenNullKeyProvider_WhenReadSessionAsync_ThenThrows()
+    public async Task GivenNoKeyProviderForRsaSession_WhenReadSessionAsync_ThenThrows()
     {
         // Arrange
         byte[] sessionData = new byte[_aesKey.Length + _nonce.Length];
@@ -104,10 +104,10 @@ public sealed class SessionAndHeaderReaderTests : IDisposable
         _input.Seek(0, SeekOrigin.Begin);
 
         // Act & Assert
-        await Should.ThrowAsync<ArgumentNullException>(async () =>
+        await Should.ThrowAsync<InvalidOperationException>(async () =>
             await _sut.ReadSessionAsync(
                 _input,
-                null!,
+                null,
                 EncryptionConstants.FormatVersionV2,
                 TestContext.Current.CancellationToken
             )
@@ -130,11 +130,11 @@ public sealed class SessionAndHeaderReaderTests : IDisposable
             await _sut.ReadSessionAsync(
                 _input,
                 _keyProvider,
-                3,
+                4,
                 TestContext.Current.CancellationToken
             )
         );
-        ex.Message.ShouldBe("Unsupported encryption version: 3");
+        ex.Message.ShouldBe("Unsupported encryption version: 4");
         _input.Position.ShouldBe(0);
     }
 

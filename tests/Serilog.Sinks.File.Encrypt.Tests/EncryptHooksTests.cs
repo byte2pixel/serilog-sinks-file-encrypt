@@ -47,7 +47,7 @@ public class EncryptHooksTests
     public void GivenNullPublicKey_WhenCreatingEncryptHooks_ThenArgumentNullExceptionIsThrown()
     {
         // Act & Assert
-        Should.Throw<ArgumentNullException>(() => new EncryptHooks(null!));
+        Should.Throw<ArgumentNullException>(() => new EncryptHooks((string)null!));
     }
 
     [Fact]

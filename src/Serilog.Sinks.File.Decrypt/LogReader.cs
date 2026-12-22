@@ -41,20 +41,20 @@ public sealed class LogReader : IDisposable
     /// <param name="options">The decryption options</param>
     /// <param name="logger">Optional logger for auditing decryption operations and errors. If not provided, no audit logging will occur.</param>
     /// <exception cref="ArgumentNullException">Thrown if input or options is null</exception>
-    /// <exception cref="InvalidOperationException">Thrown if KeyProvider is null</exception>
+    /// <exception cref="InvalidOperationException">Thrown if neither <see cref="DecryptionOptions.KeyProvider"/> nor <see cref="DecryptionOptions.KemKeyProvider"/> is set</exception>
     /// <remarks>
     /// This class is not thread-safe and should be used for a single decryption operation on a given input stream.
-    /// The caller retains ownership of the input stream and <see cref="DecryptionOptions.KeyProvider"/>
+    /// The caller retains ownership of the input stream, <see cref="DecryptionOptions.KeyProvider"/> and <see cref="DecryptionOptions.KemKeyProvider"/>
     /// </remarks>
     public LogReader(Stream input, DecryptionOptions options, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(options);
 
-        if (options.KeyProvider is null)
+        if (options.KeyProvider is null && options.KemKeyProvider is null)
         {
             throw new InvalidOperationException(
-                "A KeyProvider must be supplied in DecryptionOptions."
+                "A KeyProvider or a KemKeyProvider must be supplied in DecryptionOptions."
             );
         }
 
@@ -502,6 +502,7 @@ public sealed class LogReader : IDisposable
             Index = _sessions.Count,
             FormatVersion = _context.Version,
             KeyId = _context.KeyId,
+            KeyAlgorithm = _context.KeyAlgorithm,
             SealStatus = status,
             DeclaredFrameCount = _context.DeclaredFrameCount,
             DecryptedMessages = _context.DecryptedMessages,
@@ -634,7 +635,8 @@ public sealed class LogReader : IDisposable
                     _input,
                     _options.KeyProvider,
                     version[0],
-                    cancellationToken
+                    cancellationToken,
+                    _options.KemKeyProvider
                 )
             );
             _decryptedSessions++;

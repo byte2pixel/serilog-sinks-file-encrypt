@@ -1,1 +1,7 @@
 #nullable enable
+Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm
+Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm.MLKem1024 = 2 -> Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm
+Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm.MLKem768 = 1 -> Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm
+Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm.Rsa = 0 -> Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm
+static Serilog.Sinks.File.Encrypt.CryptographicUtils.GenerateKeyPair(Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm algorithm = Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm.Rsa, System.ReadOnlySpan<char> passphrase = default(System.ReadOnlySpan<char>)) -> (string! publicKey, string! privateKey)
+static Serilog.Sinks.File.Encrypt.CryptographicUtils.IsAlgorithmSupported(Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm algorithm) -> bool

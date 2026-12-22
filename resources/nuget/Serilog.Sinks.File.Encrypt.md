@@ -216,9 +216,17 @@ app.Run();
 // publicKey — RSA public key in XML or PEM format
 // keyId     — optional identifier embedded in every session header (max 32 bytes UTF-8); default ""
 new EncryptHooks(string publicKey, string keyId = "")
+
+// key   — EncryptionKey.FromPem / FromRsa / FromMLKem; an ML-KEM key writes the v3 format
+new EncryptHooks(EncryptionKey key, string keyId = "")
 ```
 
-### On-disk format (v2)
+`EncryptHooks(string)` detects an ML-KEM PEM and switches to the v3 format on its own. Generate a quantum-resistant pair with `CryptographicUtils.GenerateKeyPair(KeyAlgorithm.MLKem768)` (or `MLKem1024`), and check `CryptographicUtils.IsAlgorithmSupported(KeyAlgorithm.MLKem768)` first: on a platform without ML-KEM, construction throws `PlatformNotSupportedException`. A v3 key id may be up to 255 bytes; RSA keys keep the 32-byte limit.
+
+### On-disk format (v2 and v3)
+
+RSA keys write v2, described below. ML-KEM keys write v3: the header is `magic(8) + version(1) + suite(2) + keyId(1 + up to 255) + extensions(2 + TLVs) + encapsulation(2 + fixed length) + keyCheck(16)`, the session key comes from HKDF-SHA256 over the ML-KEM shared secret, and frames and the seal are exactly as v2. A wrong key fails at the header through the key check.
+
 
 Each file open starts a **session**: a header (`magic(8) + version(1) + keyId(32) + RSA-OAEP-SHA256(AES key ‖ nonce)`), followed by self-framing AES-256-GCM frames (`length(4, big-endian) + ciphertext + tag(16)`). In v2, every frame authenticates 41 bytes of associated data — the SHA-256 hash of the session header, the frame's sequence number, and a frame-type byte — so dropped, reordered, duplicated, or cross-session-spliced frames fail authentication. On clean close (`Dispose`/`Log.CloseAndFlush()`) the writer appends a 28-byte authenticated **seal record** carrying the final frame count, encrypted under a reserved nonce so it stays verifiable even if trailing frames are missing.
 

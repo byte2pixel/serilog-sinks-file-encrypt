@@ -12,12 +12,15 @@ concurrency:
 env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # Turns a skipped post-quantum test into a failure, so a runner without ML-KEM cannot pass silently.
+  REQUIRE_PQC: true
 
 jobs:
 
   build:
     name: Build & Test
-    runs-on: ubuntu-latest
+    # Pinned, not -latest: ML-KEM on Linux needs OpenSSL 3.5 or newer, so the image must not drift.
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       checks: write

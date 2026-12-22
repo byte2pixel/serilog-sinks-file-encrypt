@@ -18,33 +18,11 @@ public class SessionWriterTests
     }
 
     [Fact]
-    public void GivenKeyIdTooLarge_WhenWriteHeader_ThenThrowsArgumentException()
-    {
-        // Arrange
-        string keyId = new('A', HeaderMetadata.KeyIdLength + 1); // 33 bytes when UTF-8 encoded
-
-        SessionWriter writer = new(_keyProtection, keyId, _frameWriter);
-        using MemoryStream output = new();
-
-        // Act & Assert
-        Should
-            .Throw<InvalidOperationException>(() =>
-            {
-                byte[] headerHash = new byte[EncryptionConstants.HeaderHashLength];
-                writer.WriteHeader(output, headerHash);
-            })
-            .Message.ShouldContain(
-                "KeyId is too long for the header format. Maximum length is 32 bytes, but was 33 bytes."
-            );
-    }
-
-    [Fact]
     public void GivenValidKeyId_WhenWriteHeader_ThenWritesHeaderAndReturnsSessionKeys()
     {
         // Arrange
         const string KeyId = "TestKeyId";
-        byte[] expectedKeyId = new byte[HeaderMetadata.KeyIdLength];
-        Encoding.UTF8.GetBytes(KeyId).CopyTo(expectedKeyId, 0);
+        byte[] expectedKeyId = Encoding.UTF8.GetBytes(KeyId);
 
         SessionWriter writer = new(_keyProtection, KeyId, _frameWriter);
         using MemoryStream output = new();
@@ -57,7 +35,7 @@ public class SessionWriterTests
         aesKey.ShouldBe(_aesKey);
         nonce.ShouldBe(_nonce);
 
-        // Assert: the header on the stream is magic, version, padded key ID, then the protected body.
+        // Assert: the header on the stream is magic, version, then the suite's body (here key ID, key, nonce).
         byte[] outputBytes = output.ToArray();
         int offset = 0;
         outputBytes
@@ -66,8 +44,8 @@ public class SessionWriterTests
         offset += CryptographicUtils.MagicBytes.Length;
         outputBytes[offset].ShouldBe(EncryptionConstants.CurrentFormatVersion); // Version byte
         offset += 1;
-        outputBytes.Skip(offset).Take(HeaderMetadata.KeyIdLength).ShouldBe(expectedKeyId);
-        offset += HeaderMetadata.KeyIdLength;
+        outputBytes.Skip(offset).Take(expectedKeyId.Length).ShouldBe(expectedKeyId);
+        offset += expectedKeyId.Length;
         outputBytes.Skip(offset).Take(HeaderMetadata.AesKeyLength).ShouldBe(_aesKey);
         offset += HeaderMetadata.AesKeyLength;
         outputBytes.Skip(offset).Take(HeaderMetadata.NonceLength).ShouldBe(_nonce);

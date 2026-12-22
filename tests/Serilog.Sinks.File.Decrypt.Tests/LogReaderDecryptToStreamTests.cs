@@ -40,7 +40,7 @@ public sealed class LogReaderDecryptToStreamTests : EncryptionTestBase
         byte[] allBytes = encryptedStream.ToArray();
 
         // Session header layout: magic(N) + version(1) + keyId(32) + rsaPayload(keyBits/8)
-        int keyBits = await DecryptOptions.KeyProvider.GetKeySizeAsync(
+        int keyBits = await DecryptOptions.KeyProvider!.GetKeySizeAsync(
             "",
             TestContext.Current.CancellationToken
         );
@@ -110,7 +110,7 @@ public sealed class LogReaderDecryptToStreamTests : EncryptionTestBase
         MemoryStream encryptedStream = await CreateEncryptedStreamAsync("some log entry");
         byte[] bytes = encryptedStream.ToArray();
 
-        int keyBits = await DecryptOptions.KeyProvider.GetKeySizeAsync(
+        int keyBits = await DecryptOptions.KeyProvider!.GetKeySizeAsync(
             "",
             TestContext.Current.CancellationToken
         );
