@@ -18,7 +18,7 @@ resist a future quantum attacker who recorded the files. Requires a platform wit
 (.NET 10 with Windows 11 or OpenSSL 3.5+); elsewhere construction throws `PlatformNotSupportedException`.
 
 - New `EncryptionKey` (`FromPem`, `FromRsa`, `FromMLKem`) with `EncryptHooks` and `LogWriter` overloads. `EncryptHooks(string)` detects an ML-KEM PEM on its own.
-- New `KeyAlgorithm` enum, `CryptographicUtils.GenerateKeyPair` (optional passphrase) and `CryptographicUtils.IsAlgorithmSupported`.
+- New `KeyAlgorithm` enum, `CryptographicUtils.GenerateKeyPair` (the algorithm has no default, so every caller names one; the passphrase is optional) and `CryptographicUtils.IsAlgorithmSupported`.
 - New `IKemKeyProvider` and `KemDecapsulationRequest`; `LocalKeyProvider` implements it, loads plain and encrypted PKCS#8 ML-KEM keys, and can hold an RSA and an ML-KEM key under one key id. `DecryptionOptions.KemKeyProvider` is new, `SessionResult.KeyAlgorithm` reports the algorithm.
 - The v3 header carries a key check, so a wrong key fails at the header, not on the first frame. Frames and the seal are exactly as v2.
 - RSA keys keep writing v2, byte-identical to 6.x. A reader reads v1, v2 and v3 files, including one file holding all three.

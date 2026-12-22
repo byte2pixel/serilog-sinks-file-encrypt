@@ -336,7 +336,8 @@ public static class CryptographicUtils
     /// </summary>
     /// <param name="algorithm">
     /// The key algorithm. ML-KEM and hybrid keys write the v3 format; RSA keys write v2. For new keys,
-    /// <see cref="KeyAlgorithm.MLKem768WithECDiffieHellmanP256"/> is the recommended choice.
+    /// <see cref="KeyAlgorithm.MLKem768WithECDiffieHellmanP256"/> is the recommended choice. There is
+    /// no default, so a later change of recommendation never changes what existing code generates.
     /// </param>
     /// <param name="passphrase">
     /// When not empty, the private key is encrypted as a PKCS#8 <c>ENCRYPTED PRIVATE KEY</c> block
@@ -346,7 +347,7 @@ public static class CryptographicUtils
     /// <exception cref="PlatformNotSupportedException">Thrown when <see cref="IsAlgorithmSupported"/> is false for <paramref name="algorithm"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="algorithm"/> is not a defined value.</exception>
     public static (string publicKey, string privateKey) GenerateKeyPair(
-        KeyAlgorithm algorithm = KeyAlgorithm.Rsa,
+        KeyAlgorithm algorithm,
         ReadOnlySpan<char> passphrase = default
     )
     {

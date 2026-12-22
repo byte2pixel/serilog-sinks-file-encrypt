@@ -42,7 +42,9 @@ public sealed class EncryptionKeyTests
     [Fact]
     public void GenerateKeyPair_Rsa_Makes3072BitPemKeys_ThatEncryptHooksAccepts()
     {
-        (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair();
+        (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(
+            KeyAlgorithm.Rsa
+        );
 
         using RSA rsa = RSA.Create();
         rsa.FromString(privateKey);
@@ -105,7 +107,7 @@ public sealed class EncryptionKeyTests
         Pqc.RequireOrSkip();
 
         EncryptionKey
-            .FromPem(CryptographicUtils.GenerateKeyPair().publicKey)
+            .FromPem(CryptographicUtils.GenerateKeyPair(KeyAlgorithm.Rsa).publicKey)
             .MaxKeyIdLength.ShouldBe(32);
         EncryptionKey.FromPem(PqcPublicKeyFixtures.MLKem768Public).MaxKeyIdLength.ShouldBe(255);
     }

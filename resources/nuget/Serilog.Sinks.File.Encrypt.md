@@ -209,6 +209,11 @@ app.Run();
 // Generates a key pair whose private key is a passphrase-encrypted PKCS#8 PEM
 // (PBKDF2-SHA256, 600,000 iterations, AES-256-CBC). PEM format only.
 (string publicKey, string privateKey) CryptographicUtils.GenerateRsaKeyPair(int keySize, KeyFormat format, ReadOnlySpan<char> passphrase)
+
+// Generates PEM keys for the named algorithm (RSA-3072, ML-KEM-768, ML-KEM-1024 or the recommended
+// hybrid MLKem768WithECDiffieHellmanP256); the algorithm has no default. With a passphrase the
+// private key is encrypted as above.
+(string publicKey, string privateKey) CryptographicUtils.GenerateKeyPair(KeyAlgorithm algorithm, ReadOnlySpan<char> passphrase = default)
 ```
 
 ### Encryption Hook
