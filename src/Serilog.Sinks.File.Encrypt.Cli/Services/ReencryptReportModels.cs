@@ -53,8 +53,8 @@ public enum SessionAction
 }
 
 /// <summary>
-/// One source session of a reencrypt run and what was written for it, or, in a file that was not
-/// written, what a run with --allow-damaged would write.
+/// One source session of a reencrypt run and what was written for it. In a file that was not
+/// written, an intact session's action is what a run with --allow-damaged would write.
 /// </summary>
 /// <param name="Index">Zero-based order of the session in the source file.</param>
 /// <param name="FormatVersion">The source session's format version (1, 2 or 3).</param>
