@@ -38,7 +38,6 @@ internal sealed class ReencryptingSink(
     )> _sessions = [];
     private readonly List<(long Position, string Reason)> _failedHeaders = [];
     private LogWriter? _writer;
-    private long? _failedAt;
 
     /// <summary>
     /// Every finished source session, whether it was damaged, what was written for it and, when a
@@ -89,7 +88,7 @@ internal sealed class ReencryptingSink(
     }
 
     /// <inheritdoc />
-    public void EndSession(SessionResult session)
+    public void EndSession(SessionResult session, long? failedAtPosition)
     {
         bool damaged =
             session.FailedMessages > 0
@@ -117,12 +116,8 @@ internal sealed class ReencryptingSink(
         }
 
         _writer = null;
-        _sessions.Add((session, damaged, action, _failedAt));
-        _failedAt = null;
+        _sessions.Add((session, damaged, action, failedAtPosition));
     }
-
-    /// <inheritdoc />
-    public void RecordFailed(long position) => _failedAt = position;
 
     /// <inheritdoc />
     public void HeaderFailed(long position, string reason) =>

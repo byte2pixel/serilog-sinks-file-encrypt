@@ -189,7 +189,6 @@ public sealed class LogReader : IDisposable
 
     private async Task ProcessMessagesAsync(CancellationToken cancellationToken)
     {
-        long recordPosition = _input.Position;
         try
         {
             // Process messages from _input, decrypt using keys from _rsaKeyCache, and write to _output
@@ -285,8 +284,9 @@ public sealed class LogReader : IDisposable
             _resyncAttempts++;
             _failedMessages++;
             _context.FailedMessages++;
-            _sink.RecordFailed(recordPosition);
-            FinalizeSession();
+            // _nextSyncPosition only advances past an accepted record, so it still holds the failed
+            // one's first byte.
+            FinalizeSession(failedAtPosition: _nextSyncPosition);
             ReplaceContext(DecryptionContext.Empty);
             _state = ReaderState.ReadingHeader;
         }
@@ -499,8 +499,9 @@ public sealed class LogReader : IDisposable
     /// detected truncation (seal count mismatch) and — when
     /// <see cref="DecryptionOptions.RequireSealed"/> is set — any non-sealed session fail the run.
     /// </summary>
+    /// <param name="failedAtPosition">The offset of the record the session was abandoned at, if one did not decrypt.</param>
     /// <exception cref="CryptographicException">Thrown when there is a seal count mismatch or when the RequireSealed option is set and the session was not sealed.</exception>
-    private void FinalizeSession()
+    private void FinalizeSession(long? failedAtPosition = null)
     {
         if (!_context.HasKeys)
         {
@@ -525,7 +526,7 @@ public sealed class LogReader : IDisposable
             FailedMessages = _context.FailedMessages,
         };
         _sessions.Add(session);
-        _sink.EndSession(session);
+        _sink.EndSession(session, failedAtPosition);
 
         if (status is not SealStatus.Sealed and not SealStatus.NotApplicable)
         {

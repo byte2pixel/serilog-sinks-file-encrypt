@@ -28,20 +28,22 @@ internal static partial class PrivateKeyText
         if (CryptographicUtils.IsEncryptedPem(keyText))
         {
             // Encryption hides each block's algorithm. Only the hybrid key has two blocks.
-            return PemLabel().Count(keyText) == 2 ? KeyAlgorithmNames.MLKem768P256 : null;
+            return PqcKeyText.IsEncryptedKeyPair(keyText) ? KeyAlgorithmNames.MLKem768P256 : null;
         }
 
         try
         {
-            return KeyAlgorithmNames.ToName(EncryptionKey.FromPem(keyText).Algorithm);
+            // The OIDs name an ML-KEM or hybrid key without importing it, which a platform without
+            // ML-KEM cannot do.
+            if (!PqcKeyText.TryGetMLKemAlgorithm(keyText, out KeyAlgorithm algorithm))
+            {
+                algorithm = EncryptionKey.FromPem(keyText).Algorithm;
+            }
+
+            return KeyAlgorithmNames.ToName(algorithm);
         }
         catch (Exception ex)
-            when (ex
-                    is CryptographicException
-                        or NotSupportedException
-                        or ArgumentException
-                        or PlatformNotSupportedException
-            )
+            when (ex is CryptographicException or NotSupportedException or ArgumentException)
         {
             return null;
         }

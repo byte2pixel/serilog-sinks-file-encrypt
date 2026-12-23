@@ -78,19 +78,11 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     /// <exception cref="CryptographicException">Thrown if a key is invalid, encrypted without a passphrase, or the passphrase is wrong.</exception>
     /// <exception cref="PlatformNotSupportedException">Thrown if a key is ML-KEM or hybrid and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(IEnumerable<KeyValuePair<string, string>> keys, string? passphrase)
-    {
-        ArgumentNullException.ThrowIfNull(keys);
-        AddKeys(keys, passphrase);
-
-        if (_rsaKeyCache.Count == 0 && _kemKeyCache.Count == 0)
-        {
-            throw new ArgumentException("No private key found.", nameof(keys));
-        }
-    }
+        : this(keys, passphrase, RSA.Create) { }
 
     /// <summary>
-    /// As <see cref="LocalKeyProvider(IEnumerable{KeyValuePair{string, string}}, string)"/>, with the
-    /// RSA key objects made by <paramref name="createRsa"/>. A constructor that throws hands out no
+    /// <see cref="LocalKeyProvider(IEnumerable{KeyValuePair{string, string}}, string)"/> with the RSA
+    /// key objects made by <paramref name="createRsa"/>. A constructor that throws hands out no
     /// provider, so this is how a test sees that the keys it had loaded were disposed.
     /// </summary>
     internal LocalKeyProvider(
@@ -99,8 +91,14 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
         Func<RSA> createRsa
     )
     {
+        ArgumentNullException.ThrowIfNull(keys);
         _createRsa = createRsa;
         AddKeys(keys, passphrase);
+
+        if (_rsaKeyCache.Count == 0 && _kemKeyCache.Count == 0)
+        {
+            throw new ArgumentException("No private key found.", nameof(keys));
+        }
     }
 
     /// <summary>

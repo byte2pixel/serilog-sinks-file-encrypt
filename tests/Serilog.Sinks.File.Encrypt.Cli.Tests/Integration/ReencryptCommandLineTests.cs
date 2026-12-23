@@ -1,3 +1,5 @@
+using System.Formats.Asn1;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
@@ -353,12 +355,50 @@ public class ReencryptCommandLineTests
         await AssertRefusedAsPrivateKey(privateKey, name);
     }
 
+    // Source: the same review. The file's OIDs name an ML-KEM or hybrid key, so its type is named
+    // where the key cannot be imported: a damaged one here, any on a platform without ML-KEM.
+    [Theory]
+    [InlineData(KeyAlgorithm.MLKem768, "ml-kem-768")]
+    [InlineData(KeyAlgorithm.MLKem768WithECDiffieHellmanP256, "ml-kem-768-p256")]
+    public async Task UnimportablePrivateKeyAsTheNewKey_IsStillRefusedByItsType(
+        KeyAlgorithm algorithm,
+        string name
+    )
+    {
+        Pqc.RequireOrSkip(algorithm);
+        (_, string privateKey) = CryptographicUtils.GenerateKeyPair(algorithm);
+
+        await AssertRefusedAsPrivateKey(WithHalfTheKeyBytes(privateKey), name);
+    }
+
     [Fact]
     public async Task XmlPrivateKeyAsTheNewKey_IsRefusedAsRsa()
     {
         (_, string privateKey) = CryptographicUtils.GenerateRsaKeyPair(format: KeyFormat.Xml);
 
         await AssertRefusedAsPrivateKey(privateKey, "rsa");
+    }
+
+    // Keeps the first block's version and algorithm OID and drops half of its key bytes, so the
+    // file still says what it is but no platform can import it.
+    private static string WithHalfTheKeyBytes(string privateKey)
+    {
+        PemFields fields = PemEncoding.Find(privateKey);
+        AsnReader source = new AsnReader(
+            Convert.FromBase64String(privateKey[fields.Base64Data]),
+            AsnEncodingRules.DER
+        ).ReadSequence();
+        AsnWriter cut = new(AsnEncodingRules.DER);
+        using (cut.PushSequence())
+        {
+            cut.WriteEncodedValue(source.ReadEncodedValue().Span);
+            cut.WriteEncodedValue(source.ReadEncodedValue().Span);
+            byte[] key = source.ReadOctetString();
+            cut.WriteOctetString(key.AsSpan(0, key.Length / 2));
+        }
+
+        return new string(PemEncoding.Write("PRIVATE KEY", cut.Encode()))
+            + privateKey[fields.Location.End..];
     }
 
     private async Task AssertRefusedAsPrivateKey(string privateKey, string? name)

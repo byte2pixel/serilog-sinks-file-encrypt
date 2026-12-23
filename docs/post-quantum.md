@@ -202,7 +202,9 @@ A refused session means the file was truncated, tampered with, or partly written
 not pass. The run then writes no output for that file, lists each damaged session, and exits with code
 `6`. A process that crashed while writing a frame leaves a partial frame, which also counts as damage.
 `--allow-damaged` writes what did decrypt, every such session unsealed, so the new file never claims
-more integrity than the old one proved. Undecryptable spans are left out and listed in the report.
+more integrity than the old one proved. Undecryptable spans are left out. The report gives the byte
+position of a session header, frame or seal that did not decrypt. Frames missing before an intact
+seal and undecryptable bytes before the first session have no position.
 
 Run `reencrypt` on a platform that supports the new key: ML-KEM and hybrid keys need the platforms in
 the matrix above, and the command exits `1` with the requirement elsewhere.

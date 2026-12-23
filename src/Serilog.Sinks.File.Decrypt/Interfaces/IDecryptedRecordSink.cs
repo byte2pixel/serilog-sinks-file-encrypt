@@ -24,15 +24,12 @@ internal interface IDecryptedRecordSink
     /// session whose header decrypted, before the next session's first frame.
     /// </summary>
     /// <param name="session">The session's seal status and counts.</param>
-    void EndSession(SessionResult session);
-
-    /// <summary>
-    /// Receives a record of the current session, a frame or its seal, that did not decrypt. The reader
-    /// abandons the session there, so <see cref="EndSession"/> follows. Only called in
+    /// <param name="failedAtPosition">
+    /// The stream offset of the first byte of the frame or seal that did not decrypt, where the reader
+    /// abandoned the session, or null when every record decrypted. Only set in
     /// <see cref="ErrorHandlingMode.Skip"/>.
-    /// </summary>
-    /// <param name="position">The stream offset of the record's first byte.</param>
-    void RecordFailed(long position);
+    /// </param>
+    void EndSession(SessionResult session, long? failedAtPosition);
 
     /// <summary>
     /// Receives a session header that started with the magic bytes but could not be decrypted;
