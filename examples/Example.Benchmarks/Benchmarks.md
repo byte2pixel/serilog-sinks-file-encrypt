@@ -17,9 +17,16 @@ The benchmarks show excellent performance with `buffered: true`, but be aware th
 
 - [Encrypted Stream Benchmarks](#encrypted-stream-benchmarks)
 - [Serilog File Sink Benchmarks](#serilog-file-sink-benchmarks)
-- [Scenario Benchmarks](#scenario-benchmarks)
+- [Simulated Scenario Benchmarks](#simulated-scenario-benchmarks)
   - [Web API Request Simulation](#web-api-request-simulation)
   - [Background Worker Simulation](#background-worker-simulation)
+- [Session Establishment Benchmarks](#session-establishment-benchmarks)
+
+Every section lists its runs oldest first. The newest run (7.0.0, 2026-12-22) is the last
+subsection of each suite.
+
+**Machine state of the 7.0.0 run:** all other applications were closed before the run, and all five
+suites ran back to back in one sitting of about 45 minutes. CPU load was not sampled.
 
 ---
 
@@ -132,6 +139,40 @@ Run (2026-07-03, branch `feature/83-v2-format`, BenchmarkDotNet v0.14.0, Windows
 This benchmark creates a new `LogWriter` per operation, so it measures **per-session setup** (RSA-OAEP
 key wrap dominates the ~14–15 μs) plus one frame — not steady-state frame throughput. Comparable to the
 prior AES-GCM era (~13.6–13.9 μs on faster hardware); the AAD adds no measurable per-frame cost.
+
+#### v2 and v3 formats: RSA-3072 and ML-KEM-768 keys (7.0.0)
+
+Run (2026-12-22, pre-release 7.0.0 code, BenchmarkDotNet v0.15.8, Windows 11 24H2 build 26100,
+AMD Ryzen 7 7800X3D, .NET SDK 10.0.405 with .NET 10.0.16; all other applications closed). Each
+row uses an RSA-3072 key (v2 format) or an ML-KEM-768 key (v3 format), generated in memory at setup.
+This run moved from .NET 8 to .NET 10, so compare **ratios** with earlier eras, not absolute times.
+
+| Method                  | BufferSize | Key      | Mean         | Error      | StdDev     | Ratio    | RatioSD | Gen0   | Gen1   | Allocated | Alloc Ratio |
+|------------------------ |----------- |--------- |-------------:|-----------:|-----------:|---------:|--------:|-------:|-------:|----------:|------------:|
+| PlainMemoryStreamWrite  | 512        | Rsa3072  |     20.36 ns |   0.194 ns |   0.162 ns |     1.00 |    0.01 | 0.0105 |      - |     528 B |        1.00 |
+| EncryptedLogStreamWrite | 512        | Rsa3072  | 27,840.01 ns |  77.375 ns |  68.591 ns | 1,367.64 |   10.98 | 0.0916 |      - |    4608 B |        8.73 |
+|                         |            |          |              |            |            |          |         |        |        |           |             |
+| PlainMemoryStreamWrite  | 512        | MLKem768 |     19.96 ns |   0.052 ns |   0.046 ns |     1.00 |    0.00 | 0.0105 |      - |     528 B |        1.00 |
+| EncryptedLogStreamWrite | 512        | MLKem768 | 32,113.82 ns | 130.577 ns | 122.142 ns | 1,609.07 |    6.93 | 0.1221 |      - |    7016 B |       13.29 |
+|                         |            |          |              |            |            |          |         |        |        |           |             |
+| PlainMemoryStreamWrite  | 1024       | Rsa3072  |     28.90 ns |   0.187 ns |   0.166 ns |     1.00 |    0.01 | 0.0191 |      - |     960 B |        1.00 |
+| EncryptedLogStreamWrite | 1024       | Rsa3072  | 27,845.55 ns |  46.299 ns |  43.308 ns |   963.50 |    5.51 | 0.0916 |      - |    4608 B |        4.80 |
+|                         |            |          |              |            |            |          |         |        |        |           |             |
+| PlainMemoryStreamWrite  | 1024       | MLKem768 |     28.53 ns |   0.156 ns |   0.146 ns |     1.00 |    0.01 | 0.0191 |      - |     960 B |        1.00 |
+| EncryptedLogStreamWrite | 1024       | MLKem768 | 32,097.76 ns | 125.664 ns | 117.546 ns | 1,125.25 |    6.83 | 0.1221 |      - |    7016 B |        7.31 |
+|                         |            |          |              |            |            |          |         |        |        |           |             |
+| PlainMemoryStreamWrite  | 2048       | Rsa3072  |     52.67 ns |   0.270 ns |   0.252 ns |     1.00 |    0.01 | 0.0408 | 0.0001 |    2048 B |        1.00 |
+| EncryptedLogStreamWrite | 2048       | Rsa3072  | 28,348.85 ns |  79.961 ns |  74.795 ns |   538.28 |    2.85 | 0.1831 |      - |   10056 B |        4.91 |
+|                         |            |          |              |            |            |          |         |        |        |           |             |
+| PlainMemoryStreamWrite  | 2048       | MLKem768 |     53.65 ns |   0.935 ns |   1.638 ns |     1.00 |    0.04 | 0.0408 | 0.0001 |    2048 B |        1.00 |
+| EncryptedLogStreamWrite | 2048       | MLKem768 | 32,499.07 ns | 114.267 ns | 106.886 ns |   606.26 |   17.34 | 0.1831 | 0.0610 |   11648 B |        5.69 |
+
+This benchmark still creates a new `LogWriter` per operation, so each row is one session setup plus one
+frame. The RSA-3072 rows (~27.8 μs) are about twice the v6.0.0 rows. This run uses a 3072-bit key; the
+v6.0.0 run did not record its key size, but its ~14.6 μs is close to this run's RSA-2048 first-event
+write (13.9 μs, see [Session Establishment](#session-establishment-benchmarks)). ML-KEM-768 takes
+~32.1 μs and allocates ~2.4 KB more per session for its larger header. Neither key changes the frames,
+which are the same AES-256-GCM frames in both formats.
 
 ### Serilog File Sink Benchmarks
 
@@ -424,11 +465,100 @@ Run (2026-07-03, branch `feature/83-v2-format`, BenchmarkDotNet v0.14.0, Windows
 | LogWithEncryption         | 10000         | Small       | 29,986.5 μs | 489.36 μs | 433.80 μs | 29,808.4 μs |  1.13 |    0.02 |  31.2500 |                    - |                - |   1575.8 KB |        1.00 |
 | LogWithEncryptionBuffered | 10000         | Small       |  4,413.6 μs |  73.99 μs |  61.78 μs |  4,423.2 μs |  0.17 |    0.00 |  31.2500 |                    - |                - |  1578.85 KB |        1.00 |
 
-This is the run the README's summary tables cite. Unbuffered encryption is a clean +7–13% (the lone
+The README cited this run until 7.0.0. Unbuffered encryption is a clean +7–13% (the lone
 `0.93` at `100 / Large` is small-sample baseline noise), buffered is 0.17–0.70× baseline, and every
 allocation ratio is 1.00–1.14x. Notable vs the previous AES-GCM era: **allocation overhead is now
 ~1.00x across the board** (previously up to 1.21x at 10K Small) thanks to the post-5.0.0 pooled-buffer
 fixes, even with the added AAD + seal.
+
+#### v2 and v3 formats: RSA-3072 and ML-KEM-768 keys (7.0.0)
+
+Run (2026-12-22, pre-release 7.0.0 code, BenchmarkDotNet v0.15.8, Windows 11 24H2 build 26100,
+AMD Ryzen 7 7800X3D, .NET SDK 10.0.405 with .NET 10.0.16; all other applications closed). Each
+row uses an RSA-3072 key (v2 format) or an ML-KEM-768 key (v3 format), generated in memory at setup.
+This run moved from .NET 8 to .NET 10, so compare **ratios** with earlier eras, not absolute times.
+
+| Method                    | LogEntryCount | MessageSize | Key      | Mean        | Error     | StdDev    | Median      | Ratio | RatioSD | Completed Work Items | Lock Contentions | Gen0     | Allocated   | Alloc Ratio |
+|-------------------------- |-------------- |------------ |--------- |------------:|----------:|----------:|------------:|------:|--------:|---------------------:|-----------------:|---------:|------------:|------------:|
+| LogWithoutEncryption      | 100           | Large       | Rsa3072  |    775.1 μs |  15.46 μs |  29.79 μs |    766.8 μs |  1.00 |    0.05 |                    - |                - |   3.9063 |   234.88 KB |        1.00 |
+| LogWithEncryption         | 100           | Large       | Rsa3072  |    789.4 μs |  14.17 μs |  35.03 μs |    776.9 μs |  1.02 |    0.06 |                    - |                - |   3.9063 |   236.31 KB |        1.01 |
+| LogWithEncryptionBuffered | 100           | Large       | Rsa3072  |    603.0 μs |  11.82 μs |  24.41 μs |    598.4 μs |  0.78 |    0.04 |                    - |                - |   3.9063 |   236.34 KB |        1.01 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 100           | Large       | MLKem768 |    725.6 μs |   9.79 μs |  10.89 μs |    724.6 μs |  1.00 |    0.02 |                    - |                - |        - |   234.89 KB |        1.00 |
+| LogWithEncryption         | 100           | Large       | MLKem768 |    795.8 μs |  15.45 μs |  31.92 μs |    787.5 μs |  1.10 |    0.05 |                    - |                - |   3.9063 |    238.2 KB |        1.01 |
+| LogWithEncryptionBuffered | 100           | Large       | MLKem768 |    615.1 μs |  18.08 μs |  49.81 μs |    592.7 μs |  0.85 |    0.07 |                    - |                - |   3.9063 |   238.23 KB |        1.01 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 100           | Medium      | Rsa3072  |    621.2 μs |  12.08 μs |  13.42 μs |    617.0 μs |  1.00 |    0.03 |                    - |                - |   0.9766 |    74.74 KB |        1.00 |
+| LogWithEncryption         | 100           | Medium      | Rsa3072  |    630.8 μs |  11.51 μs |  12.32 μs |    628.7 μs |  1.02 |    0.03 |                    - |                - |   0.9766 |    76.17 KB |        1.02 |
+| LogWithEncryptionBuffered | 100           | Medium      | Rsa3072  |    394.6 μs |   7.31 μs |   6.11 μs |    394.1 μs |  0.64 |    0.02 |                    - |                - |   0.9766 |    79.23 KB |        1.06 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 100           | Medium      | MLKem768 |    608.4 μs |  12.02 μs |  15.20 μs |    605.8 μs |  1.00 |    0.03 |                    - |                - |        - |    74.76 KB |        1.00 |
+| LogWithEncryption         | 100           | Medium      | MLKem768 |    643.0 μs |  10.44 μs |  13.57 μs |    641.5 μs |  1.06 |    0.03 |                    - |                - |   0.9766 |    78.06 KB |        1.04 |
+| LogWithEncryptionBuffered | 100           | Medium      | MLKem768 |    402.2 μs |   6.39 μs |   7.36 μs |    401.6 μs |  0.66 |    0.02 |                    - |                - |   0.9766 |    81.12 KB |        1.09 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 100           | Small       | Rsa3072  |    587.2 μs |  11.69 μs |  15.60 μs |    581.9 μs |  1.00 |    0.04 |                    - |                - |        - |     27.8 KB |        1.00 |
+| LogWithEncryption         | 100           | Small       | Rsa3072  |    647.3 μs |   9.65 μs |   8.06 μs |    643.5 μs |  1.10 |    0.03 |                    - |                - |        - |    29.23 KB |        1.05 |
+| LogWithEncryptionBuffered | 100           | Small       | Rsa3072  |    404.0 μs |  15.05 μs |  42.21 μs |    385.9 μs |  0.69 |    0.07 |                    - |                - |   0.4883 |    32.29 KB |        1.16 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 100           | Small       | MLKem768 |    580.4 μs |  11.00 μs |  12.22 μs |    575.9 μs |  1.00 |    0.03 |                    - |                - |        - |     27.8 KB |        1.00 |
+| LogWithEncryption         | 100           | Small       | MLKem768 |    588.9 μs |  10.65 μs |   9.44 μs |    585.1 μs |  1.02 |    0.03 |                    - |                - |        - |    31.12 KB |        1.12 |
+| LogWithEncryptionBuffered | 100           | Small       | MLKem768 |    364.2 μs |   4.94 μs |   4.13 μs |    363.1 μs |  0.63 |    0.01 |                    - |                - |        - |    34.18 KB |        1.23 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 1000          | Large       | Rsa3072  |  3,939.7 μs |  41.44 μs |  38.77 μs |  3,929.4 μs |  1.00 |    0.01 |                    - |                - |  31.2500 |  2225.52 KB |        1.00 |
+| LogWithEncryption         | 1000          | Large       | Rsa3072  |  4,265.1 μs |  38.21 μs |  33.87 μs |  4,259.0 μs |  1.08 |    0.01 |                    - |                - |  31.2500 |  2226.95 KB |        1.00 |
+| LogWithEncryptionBuffered | 1000          | Large       | Rsa3072  |  2,464.1 μs |  47.41 μs |  39.59 μs |  2,455.1 μs |  0.63 |    0.01 |                    - |                - |  39.0625 |  2226.98 KB |        1.00 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 1000          | Large       | MLKem768 |  3,978.6 μs |  30.74 μs |  28.75 μs |  3,986.2 μs |  1.00 |    0.01 |                    - |                - |  31.2500 |  2225.52 KB |        1.00 |
+| LogWithEncryption         | 1000          | Large       | MLKem768 |  4,345.6 μs |  39.41 μs |  34.93 μs |  4,348.0 μs |  1.09 |    0.01 |                    - |                - |  31.2500 |  2228.86 KB |        1.00 |
+| LogWithEncryptionBuffered | 1000          | Large       | MLKem768 |  2,518.5 μs |  50.18 μs |  39.18 μs |  2,507.7 μs |  0.63 |    0.01 |                    - |                - |  39.0625 |  2228.89 KB |        1.00 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 1000          | Medium      | Rsa3072  |  2,849.7 μs |  16.95 μs |  14.15 μs |  2,848.9 μs |  1.00 |    0.01 |                    - |                - |   7.8125 |   652.09 KB |        1.00 |
+| LogWithEncryption         | 1000          | Medium      | Rsa3072  |  3,151.4 μs |  38.28 μs |  33.94 μs |  3,151.8 μs |  1.11 |    0.01 |                    - |                - |   7.8125 |   653.51 KB |        1.00 |
+| LogWithEncryptionBuffered | 1000          | Medium      | Rsa3072  |  1,108.8 μs |  20.87 μs |  19.52 μs |  1,108.0 μs |  0.39 |    0.01 |                    - |                - |  11.7188 |   656.58 KB |        1.01 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 1000          | Medium      | MLKem768 |  2,862.3 μs |  55.45 μs |  59.33 μs |  2,851.4 μs |  1.00 |    0.03 |                    - |                - |  11.7188 |   652.09 KB |        1.00 |
+| LogWithEncryption         | 1000          | Medium      | MLKem768 |  3,245.3 μs |  61.42 μs |  60.33 μs |  3,243.1 μs |  1.13 |    0.03 |                    - |                - |   7.8125 |   655.41 KB |        1.01 |
+| LogWithEncryptionBuffered | 1000          | Medium      | MLKem768 |  1,115.2 μs |  20.19 μs |  26.96 μs |  1,105.9 μs |  0.39 |    0.01 |                    - |                - |  11.7188 |   658.47 KB |        1.01 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 1000          | Small       | Rsa3072  |  2,466.3 μs |  28.81 μs |  53.41 μs |  2,457.2 μs |  1.00 |    0.03 |                    - |                - |        - |   168.44 KB |        1.00 |
+| LogWithEncryption         | 1000          | Small       | Rsa3072  |  2,753.1 μs |  17.63 μs |  14.72 μs |  2,753.3 μs |  1.12 |    0.02 |                    - |                - |        - |   169.86 KB |        1.01 |
+| LogWithEncryptionBuffered | 1000          | Small       | Rsa3072  |    655.5 μs |  12.75 μs |  18.28 μs |    648.9 μs |  0.27 |    0.01 |                    - |                - |   1.9531 |   172.92 KB |        1.03 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 1000          | Small       | MLKem768 |  2,457.6 μs |  35.13 μs |  32.86 μs |  2,451.3 μs |  1.00 |    0.02 |                    - |                - |        - |   168.44 KB |        1.00 |
+| LogWithEncryption         | 1000          | Small       | MLKem768 |  2,749.1 μs |  43.15 μs |  36.03 μs |  2,731.8 μs |  1.12 |    0.02 |                    - |                - |        - |   171.75 KB |        1.02 |
+| LogWithEncryptionBuffered | 1000          | Small       | MLKem768 |    666.5 μs |  11.89 μs |  10.54 μs |    663.6 μs |  0.27 |    0.01 |                    - |                - |        - |   174.81 KB |        1.04 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 10000         | Large       | Rsa3072  | 36,081.6 μs | 239.54 μs | 224.07 μs | 36,114.7 μs |  1.00 |    0.01 |                    - |                - | 444.4444 | 22264.67 KB |        1.00 |
+| LogWithEncryption         | 10000         | Large       | Rsa3072  | 38,555.3 μs | 320.62 μs | 284.22 μs | 38,437.6 μs |  1.07 |    0.01 |                    - |                - | 428.5714 | 22266.18 KB |        1.00 |
+| LogWithEncryptionBuffered | 10000         | Large       | Rsa3072  | 20,465.9 μs | 210.44 μs | 186.55 μs | 20,420.1 μs |  0.57 |    0.01 |                    - |                - | 437.5000 | 22266.23 KB |        1.00 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 10000         | Large       | MLKem768 | 35,427.3 μs | 504.09 μs | 420.94 μs | 35,409.6 μs |  1.00 |    0.02 |                    - |                - | 400.0000 | 22264.67 KB |        1.00 |
+| LogWithEncryption         | 10000         | Large       | MLKem768 | 38,541.4 μs | 138.59 μs | 115.73 μs | 38,536.3 μs |  1.09 |    0.01 |                    - |                - | 384.6154 | 22268.29 KB |        1.00 |
+| LogWithEncryptionBuffered | 10000         | Large       | MLKem768 | 20,307.4 μs | 223.93 μs | 174.83 μs | 20,286.1 μs |  0.57 |    0.01 |                    - |                - | 437.5000 | 22268.32 KB |        1.00 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 10000         | Medium      | Rsa3072  | 24,449.8 μs | 103.90 μs |  86.76 μs | 24,487.0 μs |  1.00 |    0.00 |                    - |                - | 125.0000 |  6558.37 KB |        1.00 |
+| LogWithEncryption         | 10000         | Medium      | Rsa3072  | 27,035.2 μs | 136.08 μs | 120.63 μs | 27,033.7 μs |  1.11 |    0.01 |                    - |                - | 125.0000 |  6559.83 KB |        1.00 |
+| LogWithEncryptionBuffered | 10000         | Medium      | Rsa3072  |  7,471.1 μs | 138.70 μs | 122.96 μs |  7,486.4 μs |  0.31 |    0.00 |                    - |                - | 125.0000 |  6562.88 KB |        1.00 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 10000         | Medium      | MLKem768 | 24,521.2 μs |  75.31 μs |  66.76 μs | 24,507.7 μs |  1.00 |    0.00 |                    - |                - | 125.0000 |  6558.38 KB |        1.00 |
+| LogWithEncryption         | 10000         | Medium      | MLKem768 | 27,451.1 μs | 113.77 μs |  95.01 μs | 27,442.9 μs |  1.12 |    0.00 |                    - |                - | 125.0000 |  6561.79 KB |        1.00 |
+| LogWithEncryptionBuffered | 10000         | Medium      | MLKem768 |  7,287.2 μs | 100.12 μs |  78.17 μs |  7,281.5 μs |  0.30 |    0.00 |                    - |                - | 125.0000 |  6564.83 KB |        1.00 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 10000         | Small       | Rsa3072  | 20,589.9 μs |  89.94 μs |  79.73 μs | 20,586.9 μs |  1.00 |    0.01 |                    - |                - |  31.2500 |  1574.69 KB |        1.00 |
+| LogWithEncryption         | 10000         | Small       | Rsa3072  | 23,473.9 μs |  77.87 μs |  65.02 μs | 23,468.6 μs |  1.14 |    0.01 |                    - |                - |  31.2500 |  1576.12 KB |        1.00 |
+| LogWithEncryptionBuffered | 10000         | Small       | Rsa3072  |  3,358.6 μs |  44.95 μs |  56.85 μs |  3,353.1 μs |  0.16 |    0.00 |                    - |                - |  31.2500 |  1579.18 KB |        1.00 |
+|                           |               |             |          |             |           |           |             |       |         |                      |                  |          |             |             |
+| LogWithoutEncryption      | 10000         | Small       | MLKem768 | 21,318.2 μs | 425.61 μs | 830.12 μs | 20,927.6 μs |  1.00 |    0.05 |                    - |                - |        - |  1574.72 KB |        1.00 |
+| LogWithEncryption         | 10000         | Small       | MLKem768 | 23,368.9 μs |  82.80 μs |  73.40 μs | 23,367.3 μs |  1.10 |    0.04 |                    - |                - |  31.2500 |  1578.02 KB |        1.00 |
+| LogWithEncryptionBuffered | 10000         | Small       | MLKem768 |  3,345.4 μs |  50.79 μs |  39.65 μs |  3,344.2 μs |  0.16 |    0.01 |                    - |                - |  31.2500 |  1581.09 KB |        1.00 |
+
+Unbuffered encryption costs +2–14% with either key, and buffered writes run at 0.16–0.85× the
+unencrypted unbuffered baseline. Neither key is consistently faster: the gaps between them run both
+ways and are largest at 100 entries, where run-to-run noise is largest. The key only protects the
+session key once per file, so it does not change the per-event cost. Allocation ratios are
+1.00–1.23×. The highest are the 100-entry Small rows, where the ML-KEM header's extra ~1.9 KB per file
+is a visible share of a ~28 KB total; from 1,000 entries up every ratio is 1.00–1.04×. This is the run
+the README's summary tables cite.
 
 ### Simulated Scenario Benchmarks
 
@@ -520,7 +650,43 @@ different machine than earlier eras; the benchmark now also has a `Buffered` par
 | SimulateApiRequestsWithEncryption    | True     | 1000         | 1,647.2 μs | 30.12 μs | 46.00 μs |  1.11 |    0.03 |               0.0078 |                - | 15.6250 |  1003.2 KB |        1.00 |
 
 Well-behaved throughout (StdDev well under the mean everywhere): unbuffered +8–13%, buffered +11–13%,
-allocations 1.00–1.01x. This is the run the README's Web API scenario cell cites.
+allocations 1.00–1.01x. The README's Web API scenario cell cited this run until 7.0.0.
+
+##### v2 and v3 formats: RSA-3072 and ML-KEM-768 keys (7.0.0)
+
+Run (2026-12-22, pre-release 7.0.0 code, BenchmarkDotNet v0.15.8, Windows 11 24H2 build 26100,
+AMD Ryzen 7 7800X3D, .NET SDK 10.0.405 with .NET 10.0.16; all other applications closed). Each
+row uses an RSA-3072 key (v2 format) or an ML-KEM-768 key (v3 format), generated in memory at setup.
+This run moved from .NET 8 to .NET 10, so compare **ratios** with earlier eras, not absolute times.
+
+| Method                               | Buffered | RequestCount | Key      | Mean       | Error    | StdDev   | Median     | Ratio | RatioSD | Gen0    | Completed Work Items | Lock Contentions | Allocated  | Alloc Ratio |
+|------------------------------------- |--------- |------------- |--------- |-----------:|---------:|---------:|-----------:|------:|--------:|--------:|---------------------:|-----------------:|-----------:|------------:|
+| SimulateApiRequestsWithoutEncryption | False    | 100          | Rsa3072  |   698.8 μs |  6.21 μs |  5.19 μs |   699.1 μs |  1.00 |    0.01 |  1.9531 |                    - |                - |  113.79 KB |        1.00 |
+| SimulateApiRequestsWithEncryption    | False    | 100          | Rsa3072  |   707.6 μs | 14.14 μs | 24.38 μs |   699.9 μs |  1.01 |    0.04 |  1.9531 |                    - |                - |  115.18 KB |        1.01 |
+|                                      |          |              |          |            |          |          |            |       |         |         |                      |                  |            |             |
+| SimulateApiRequestsWithoutEncryption | False    | 100          | MLKem768 |   675.6 μs |  8.30 μs |  6.93 μs |   674.2 μs |  1.00 |    0.01 |       - |               0.0039 |                - |  113.79 KB |        1.00 |
+| SimulateApiRequestsWithEncryption    | False    | 100          | MLKem768 |   706.4 μs | 10.37 μs |  9.19 μs |   705.7 μs |  1.05 |    0.02 |  1.9531 |                    - |                - |  117.07 KB |        1.03 |
+|                                      |          |              |          |            |          |          |            |       |         |         |                      |                  |            |             |
+| SimulateApiRequestsWithoutEncryption | False    | 1000         | Rsa3072  | 3,401.9 μs | 60.45 μs | 50.48 μs | 3,398.8 μs |  1.00 |    0.02 | 15.6250 |                    - |                - |   998.6 KB |        1.00 |
+| SimulateApiRequestsWithEncryption    | False    | 1000         | Rsa3072  | 3,692.8 μs | 33.77 μs | 28.20 μs | 3,696.8 μs |  1.09 |    0.02 | 15.6250 |                    - |                - |    1000 KB |        1.00 |
+|                                      |          |              |          |            |          |          |            |       |         |         |                      |                  |            |             |
+| SimulateApiRequestsWithoutEncryption | False    | 1000         | MLKem768 | 3,386.1 μs | 24.22 μs | 18.91 μs | 3,387.6 μs |  1.00 |    0.01 | 15.6250 |                    - |                - |   998.6 KB |        1.00 |
+| SimulateApiRequestsWithEncryption    | False    | 1000         | MLKem768 | 3,688.4 μs | 64.57 μs | 50.41 μs | 3,684.9 μs |  1.09 |    0.02 | 15.6250 |                    - |                - |  1001.9 KB |        1.00 |
+|                                      |          |              |          |            |          |          |            |       |         |         |                      |                  |            |             |
+| SimulateApiRequestsWithoutEncryption | True     | 100          | Rsa3072  |   395.4 μs |  7.79 μs |  9.27 μs |   391.9 μs |  1.00 |    0.03 |  1.9531 |               0.0020 |                - |  116.82 KB |        1.00 |
+| SimulateApiRequestsWithEncryption    | True     | 100          | Rsa3072  |   451.4 μs |  8.58 μs |  8.03 μs |   452.0 μs |  1.14 |    0.03 |  1.9531 |               0.0010 |                - |  118.21 KB |        1.01 |
+|                                      |          |              |          |            |          |          |            |       |         |         |                      |                  |            |             |
+| SimulateApiRequestsWithoutEncryption | True     | 100          | MLKem768 |   421.7 μs | 11.04 μs | 30.96 μs |   409.6 μs |  1.00 |    0.10 |  1.9531 |               0.0020 |                - |  116.82 KB |        1.00 |
+| SimulateApiRequestsWithEncryption    | True     | 100          | MLKem768 |   471.2 μs |  9.24 μs | 23.35 μs |   461.9 μs |  1.12 |    0.09 |  1.9531 |                    - |                - |   120.1 KB |        1.03 |
+|                                      |          |              |          |            |          |          |            |       |         |         |                      |                  |            |             |
+| SimulateApiRequestsWithoutEncryption | True     | 1000         | Rsa3072  | 1,252.8 μs | 24.68 μs | 53.64 μs | 1,240.5 μs |  1.00 |    0.06 | 15.6250 |                    - |                - | 1001.63 KB |        1.00 |
+| SimulateApiRequestsWithEncryption    | True     | 1000         | Rsa3072  | 1,331.5 μs | 24.78 μs | 24.34 μs | 1,328.1 μs |  1.06 |    0.05 | 19.5313 |                    - |                - | 1003.03 KB |        1.00 |
+|                                      |          |              |          |            |          |          |            |       |         |         |                      |                  |            |             |
+| SimulateApiRequestsWithoutEncryption | True     | 1000         | MLKem768 | 1,272.7 μs | 24.93 μs | 42.33 μs | 1,262.5 μs |  1.00 |    0.05 | 19.5313 |                    - |                - | 1001.63 KB |        1.00 |
+| SimulateApiRequestsWithEncryption    | True     | 1000         | MLKem768 | 1,386.6 μs | 27.60 μs | 56.37 μs | 1,364.9 μs |  1.09 |    0.06 | 19.5313 |               0.0117 |                - | 1004.93 KB |        1.00 |
+
+Unbuffered +1–9%, buffered +6–14% and allocations 1.00–1.03×, with no consistent difference between the
+keys. This is the run the README's Web API scenario cell cites.
 
 #### Background Worker Simulation
 
@@ -610,5 +776,77 @@ different machine than earlier eras; the benchmark now also has a `Buffered` par
 | SimulateBackgroundWorkerWithEncryption    | True     | 10000        |  7.119 ms | 0.1367 ms | 0.1916 ms |  1.07 |    0.04 |                    - |                - | 85.9375 |   4.34 MB |        1.00 |
 
 With tight StdDev throughout, unbuffered settles at a clean **+11%** at both 5,000 and 10,000 messages,
-buffered is +7–16%, and allocations are identical to baseline. This is the run the README's Background
-Worker scenario cell cites.
+buffered is +7–16%, and allocations are identical to baseline. The README's Background Worker
+scenario cell cited this run until 7.0.0.
+
+##### v2 and v3 formats: RSA-3072 and ML-KEM-768 keys (7.0.0)
+
+Run (2026-12-22, pre-release 7.0.0 code, BenchmarkDotNet v0.15.8, Windows 11 24H2 build 26100,
+AMD Ryzen 7 7800X3D, .NET SDK 10.0.405 with .NET 10.0.16; all other applications closed). Each
+row uses an RSA-3072 key (v2 format) or an ML-KEM-768 key (v3 format), generated in memory at setup.
+This run moved from .NET 8 to .NET 10, so compare **ratios** with earlier eras, not absolute times.
+
+| Method                                    | Buffered | MessageCount | Key      | Mean      | Error     | StdDev    | Ratio | RatioSD | Gen0    | Completed Work Items | Lock Contentions | Allocated | Alloc Ratio |
+|------------------------------------------ |--------- |------------- |--------- |----------:|----------:|----------:|------:|--------:|--------:|---------------------:|-----------------:|----------:|------------:|
+| SimulateBackgroundWorkerWithoutEncryption | False    | 5000         | Rsa3072  | 12.190 ms | 0.0641 ms | 0.0535 ms |  1.00 |    0.01 | 31.2500 |                    - |                - |   2.17 MB |        1.00 |
+| SimulateBackgroundWorkerWithEncryption    | False    | 5000         | Rsa3072  | 13.555 ms | 0.0341 ms | 0.0285 ms |  1.11 |    0.01 | 31.2500 |                    - |                - |   2.18 MB |        1.00 |
+|                                           |          |              |          |           |           |           |       |         |         |                      |                  |           |             |
+| SimulateBackgroundWorkerWithoutEncryption | False    | 5000         | MLKem768 | 12.158 ms | 0.0698 ms | 0.0619 ms |  1.00 |    0.01 |       - |                    - |                - |   2.17 MB |        1.00 |
+| SimulateBackgroundWorkerWithEncryption    | False    | 5000         | MLKem768 | 13.550 ms | 0.0531 ms | 0.0470 ms |  1.11 |    0.01 | 31.2500 |                    - |                - |   2.18 MB |        1.00 |
+|                                           |          |              |          |           |           |           |       |         |         |                      |                  |           |             |
+| SimulateBackgroundWorkerWithoutEncryption | False    | 10000        | Rsa3072  | 23.862 ms | 0.0976 ms | 0.0815 ms |  1.00 |    0.00 | 66.6667 |                    - |                - |   4.33 MB |        1.00 |
+| SimulateBackgroundWorkerWithEncryption    | False    | 10000        | Rsa3072  | 27.181 ms | 0.3174 ms | 0.2969 ms |  1.14 |    0.01 | 62.5000 |                    - |                - |   4.34 MB |        1.00 |
+|                                           |          |              |          |           |           |           |       |         |         |                      |                  |           |             |
+| SimulateBackgroundWorkerWithoutEncryption | False    | 10000        | MLKem768 | 23.721 ms | 0.1326 ms | 0.1107 ms |  1.00 |    0.01 | 62.5000 |                    - |                - |   4.33 MB |        1.00 |
+| SimulateBackgroundWorkerWithEncryption    | False    | 10000        | MLKem768 | 26.743 ms | 0.2125 ms | 0.1884 ms |  1.13 |    0.01 | 62.5000 |                    - |                - |   4.34 MB |        1.00 |
+|                                           |          |              |          |           |           |           |       |         |         |                      |                  |           |             |
+| SimulateBackgroundWorkerWithoutEncryption | True     | 5000         | Rsa3072  |  2.571 ms | 0.0448 ms | 0.0419 ms |  1.00 |    0.02 | 31.2500 |                    - |                - |   2.18 MB |        1.00 |
+| SimulateBackgroundWorkerWithEncryption    | True     | 5000         | Rsa3072  |  2.759 ms | 0.0481 ms | 0.0427 ms |  1.07 |    0.02 | 39.0625 |                    - |                - |   2.18 MB |        1.00 |
+|                                           |          |              |          |           |           |           |       |         |         |                      |                  |           |             |
+| SimulateBackgroundWorkerWithoutEncryption | True     | 5000         | MLKem768 |  2.534 ms | 0.0506 ms | 0.0422 ms |  1.00 |    0.02 | 42.9688 |                    - |                - |   2.18 MB |        1.00 |
+| SimulateBackgroundWorkerWithEncryption    | True     | 5000         | MLKem768 |  2.822 ms | 0.0407 ms | 0.0318 ms |  1.11 |    0.02 | 31.2500 |                    - |                - |   2.18 MB |        1.00 |
+|                                           |          |              |          |           |           |           |       |         |         |                      |                  |           |             |
+| SimulateBackgroundWorkerWithoutEncryption | True     | 10000        | Rsa3072  |  4.721 ms | 0.0525 ms | 0.0410 ms |  1.00 |    0.01 | 85.9375 |                    - |                - |   4.34 MB |        1.00 |
+| SimulateBackgroundWorkerWithEncryption    | True     | 10000        | Rsa3072  |  5.223 ms | 0.0892 ms | 0.1128 ms |  1.11 |    0.03 | 78.1250 |                    - |                - |   4.34 MB |        1.00 |
+|                                           |          |              |          |           |           |           |       |         |         |                      |                  |           |             |
+| SimulateBackgroundWorkerWithoutEncryption | True     | 10000        | MLKem768 |  4.811 ms | 0.0959 ms | 0.1345 ms |  1.00 |    0.04 | 85.9375 |                    - |                - |   4.34 MB |        1.00 |
+| SimulateBackgroundWorkerWithEncryption    | True     | 10000        | MLKem768 |  5.307 ms | 0.0321 ms | 0.0250 ms |  1.10 |    0.03 | 85.9375 |                    - |                - |   4.34 MB |        1.00 |
+
+Unbuffered +11–14%, buffered +7–11% and allocations 1.00× with either key. This is the run the README's
+Background Worker scenario cell cites.
+
+### Session Establishment Benchmarks
+
+#### Every key type (7.0.0)
+
+Run (2026-12-22, pre-release 7.0.0 code, BenchmarkDotNet v0.15.8, Windows 11 24H2 build 26100,
+AMD Ryzen 7 7800X3D, .NET SDK 10.0.405 with .NET 10.0.16; all other applications closed). Keys are
+generated in memory at setup.
+
+| Method          | Key       | Mean        | Error    | StdDev   | Gen0   | Gen1   | Allocated |
+|---------------- |---------- |------------:|---------:|---------:|-------:|-------:|----------:|
+| FirstEventWrite | Rsa2048   |    13.86 μs | 0.026 μs | 0.023 μs | 0.0305 |      - |   2.17 KB |
+| HeaderRead      | Rsa2048   |   391.78 μs | 0.379 μs | 0.336 μs |      - |      - |   2.68 KB |
+| FirstEventWrite | Rsa3072   |    27.69 μs | 0.049 μs | 0.046 μs | 0.0305 |      - |    2.8 KB |
+| HeaderRead      | Rsa3072   | 1,255.73 μs | 3.379 μs | 3.161 μs |      - |      - |   2.81 KB |
+| FirstEventWrite | Rsa4096   |    46.58 μs | 0.086 μs | 0.080 μs | 0.0610 |      - |   3.42 KB |
+| HeaderRead      | Rsa4096   | 2,799.58 μs | 2.052 μs | 1.920 μs |      - |      - |   2.93 KB |
+| FirstEventWrite | MLKem768  |    32.10 μs | 0.094 μs | 0.083 μs | 0.1221 |      - |   6.77 KB |
+| HeaderRead      | MLKem768  |    25.64 μs | 0.094 μs | 0.088 μs | 0.1831 |      - |   9.22 KB |
+| FirstEventWrite | MLKem1024 |    46.29 μs | 0.122 μs | 0.114 μs | 0.1831 | 0.0610 |   9.12 KB |
+| HeaderRead      | MLKem1024 |    32.71 μs | 0.158 μs | 0.140 μs | 0.1831 |      - |  11.56 KB |
+| FirstEventWrite | Hybrid    | 1,707.25 μs | 2.305 μs | 2.156 μs |      - |      - |  11.57 KB |
+| HeaderRead      | Hybrid    |   989.15 μs | 1.204 μs | 0.940 μs |      - |      - |  11.69 KB |
+
+`FirstEventWrite` is what a writer pays once per file: it builds the header, protects a new session key
+with the public key, writes one event and seals the session. `HeaderRead` is what a reader pays once per
+session: it reads the header, recovers the session key through a `LocalKeyProvider`, decrypts the event
+and checks the seal.
+
+RSA header reads grow steeply with key size (0.39 ms, 1.26 ms and 2.80 ms for 2048, 3072 and 4096
+bits), because decryption is RSA's slow private-key operation. ML-KEM-768 reads a header 49× faster
+than RSA-3072, and ML-KEM-1024 38× faster, while writing costs somewhat more than RSA-3072 (32.1 μs and
+46.3 μs against 27.7 μs). The hybrid ML-KEM-768 + P-256 key costs 1.7 ms to write and 1.0 ms to read a
+header on this machine, about 40–50× ML-KEM-768 alone. All of these are once-per-session costs; every
+frame after the header costs the same for any key.
+

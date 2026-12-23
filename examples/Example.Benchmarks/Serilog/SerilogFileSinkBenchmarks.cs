@@ -4,6 +4,7 @@ using Example.Benchmarks.Keys;
 using Serilog;
 using Serilog.Core;
 using Serilog.Sinks.File.Encrypt;
+using Serilog.Sinks.File.Encrypt.Models;
 
 namespace Example.Benchmarks.Serilog;
 
@@ -12,7 +13,7 @@ namespace Example.Benchmarks.Serilog;
 public class SerilogFileSinkBenchmarks
 {
     private string _logDirectory = string.Empty;
-    private string _publicKey = string.Empty;
+    private EncryptionKey _publicKey = null!;
 
     // [Params(10000)]
     [Params(100, 1000, 10000)]
@@ -24,10 +25,14 @@ public class SerilogFileSinkBenchmarks
     [SuppressMessage("ReSharper", "UnusedAutoPropertyAccessor.Global")]
     public string MessageSize { get; set; } = "Small";
 
+    [Params(BenchmarkKey.Rsa3072, BenchmarkKey.MLKem768)]
+    [SuppressMessage("ReSharper", "UnusedAutoPropertyAccessor.Global")]
+    public BenchmarkKey Key { get; set; }
+
     [GlobalSetup]
     public void Setup()
     {
-        _publicKey = new KeyService().PublicKey;
+        _publicKey = BenchmarkKeys.Generate(Key).PublicKey;
         _logDirectory = Path.Join(
             Path.GetTempPath(),
             "SerilogBenchmarks",

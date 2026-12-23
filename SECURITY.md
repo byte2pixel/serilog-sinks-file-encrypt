@@ -75,10 +75,11 @@ When using Serilog.Sinks.File.Encrypt in production, follow these security best 
 Key rotation is essential for long-term security:
 
 1. **Generate new key pair** without replacing the old one
-2. **Deploy application with new public key** for writing new logs
-3. **Keep old private key available** for reading historical encrypted logs
-4. **Archive old logs** after retention period expires
-5. **Safely destroy old private keys** when logs are no longer needed
+2. **Upgrade every reader first** when the new key is post-quantum: a reader older than 7.0.0 cannot read v3 sessions. Writers switch only after all readers have moved
+3. **Deploy application with new public key** for writing new logs. Start a new log file at the switch, because older readers cannot continue a file that holds v3 sessions
+4. **Keep old private key available** for reading historical encrypted logs
+5. **Archive old logs** after retention period expires
+6. **Safely destroy old private keys** when logs are no longer needed. Destroying a key makes every log it wrapped unreadable
 
 ### Access Control
 
@@ -93,7 +94,7 @@ Key rotation is essential for long-term security:
 
 ✅ **Protects log data at rest**: Encrypted files on disk are unreadable without the private key
 ✅ **Protects against unauthorized file access**: Even with file system access, logs can't be read
-✅ **Tamper evidence within a session (v2 format, v6.0.0+)**: Frame order, session identity, and header metadata are bound into the AES-GCM authenticated data — dropped, reordered, duplicated, or spliced frames fail authentication, and truncation of a cleanly closed (sealed) log is detected via the authenticated end-of-log seal
+✅ **Tamper evidence within a session (v2 and v3 formats)**: Frame order, session identity, and header metadata are bound into the AES-GCM authenticated data — dropped, reordered, duplicated, or spliced frames fail authentication, and truncation of a cleanly closed (sealed) log is detected via the authenticated end-of-log seal
 ✅ **Supports compliance requirements**: Helps meet data protection regulations (GDPR, HIPAA, etc.)
 
 #### What This Library Does NOT Protect Against
@@ -114,11 +115,28 @@ Key rotation is essential for long-term security:
 - Stolen or disposed hard drives
 - Log file exposure through misconfigured file shares
 - Compliance audits requiring encryption at rest
+- "Harvest now, decrypt later": with an ML-KEM or hybrid key (v3), a copied log file does not expose its session keys to a future quantum computer that breaks RSA or elliptic-curve cryptography alone. RSA keys (v2 and v1) do not have this protection
 
 **Out of Scope:**
+- Origin authentication of any session, for every key type: a holder of only the public key can write sessions the reader accepts
+- Protection of RSA-protected logs (v1 and v2) against a quantum adversary. Converting such logs to a post-quantum key means re-encrypting them, which the package does not yet automate
 - Protection against privileged users on the host system
 - Defense against memory dumping or process inspection
 - Protection if the application itself is compromised
+
+## Algorithms by Format Version
+
+The format version of each session is written in its header. The full byte layout is in
+[docs/format.md](docs/format.md).
+
+| Format | Written for | Session key protection | Frame and seal protection | Quantum-resistant session key |
+|---|---|---|---|---|
+| v1 | Library versions 3.0.0 through 5.x; read-only since 6.0.0 | RSA-OAEP-SHA256 | AES-256-GCM, no associated data, no seal | No |
+| v2 | RSA keys, 6.0.0 onward | RSA-OAEP-SHA256 | AES-256-GCM, associated data bound to the header, authenticated seal | No |
+| v3 | ML-KEM-768, ML-KEM-1024 and hybrid keys, 7.0.0 onward | ML-KEM-768, ML-KEM-1024, or ML-KEM-768 with P-256 (IETF composite) | AES-256-GCM, associated data bound to the header, authenticated seal | Yes |
+
+The frames use AES-256-GCM in every version. Grover's algorithm leaves about 128-bit strength, so
+the frame cipher needs no change. Post-quantum protection applies to the session key only.
 
 ## Dependency Security
 

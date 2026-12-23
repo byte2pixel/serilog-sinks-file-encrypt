@@ -75,7 +75,7 @@ This creates two files:
 
 ML-KEM keys are a standard SubjectPublicKeyInfo public key and a PKCS#8 private key in seed form. A hybrid key file holds two PEM blocks, the ML-KEM-768 key first and the P-256 key second, so standard tools can read either half. `EncryptHooks` and `decrypt` recognize every key type from the file itself.
 
-**Platform support:** RSA works everywhere. ML-KEM and hybrid keys need Linux with OpenSSL 3.5 or later (for example Ubuntu 26.04), Windows 11 24H2 or Windows Server 2025; .NET 10 has no ML-KEM on macOS. Elsewhere, `generate` with a post-quantum algorithm (including the default) exits `1`, names these requirements and writes nothing; pass `--algorithm rsa` there.
+**Platform support** (the [post-quantum guide](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/docs/post-quantum.md) has the full matrix and the [format specification](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/docs/format.md) has the bytes): RSA works everywhere. ML-KEM and hybrid keys need Linux with OpenSSL 3.5 or later (for example Ubuntu 26.04), Windows 11 24H2 or Windows Server 2025; .NET 10 has no ML-KEM on macOS. Elsewhere, `generate` with a post-quantum algorithm (including the default) exits `1`, names these requirements and writes nothing; pass `--algorithm rsa` there.
 
 **Passphrase protection (v6.0.0+):** by default the private key is written as a
 passphrase-encrypted PKCS#8 PEM (`ENCRYPTED PRIVATE KEY`, PBKDF2-SHA256 with 600,000

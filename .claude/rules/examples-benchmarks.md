@@ -18,10 +18,12 @@ paths:
 ## Benchmarks
 
 - Run from `examples/Example.Benchmarks`: `dotnet run -c Release` — interactive menu with
-  four BenchmarkDotNet suites (EncryptedLogStream, SerilogFileSink, WebApiRequest,
-  BackgroundWorker) plus run-all. Always Release; Debug results are meaningless.
+  five BenchmarkDotNet suites (1 EncryptedLogStream, 2 SerilogFileSink, 3 WebApiRequest,
+  4 BackgroundWorker, 5 SessionEstablishment) plus 6 run-all. Pass the selection as the first
+  argument to skip the menu (`dotnet run -c Release -- 5`). Always Release; Debug results are
+  meaningless.
 - Run benchmarks when touching crypto hot paths: `LogWriter`, the frame/header/session
   writers, or anything in Core called per log event.
 - The README's benchmark tables are refreshed from **idle-machine** runs (see commit
-  `a54897c`) — don't update them from a run taken while other work was executing, and
+  `45ea788`) — don't update them from a run taken while other work was executing, and
   mention machine state when reporting numbers.

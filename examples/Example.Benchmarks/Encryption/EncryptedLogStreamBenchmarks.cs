@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using BenchmarkDotNet.Attributes;
@@ -13,18 +12,22 @@ namespace Example.Benchmarks.Encryption;
 public class EncryptedLogStreamBenchmarks
 {
     private byte[] _buffer = [];
-    private readonly string _publicKey = new KeyService().PublicKey;
+    private EncryptionKey _publicKey = null!;
     private readonly string _keyId = Guid.NewGuid().ToString("N");
-    private readonly RSA _rsa = RSA.Create();
 
     [Params(512, 1024, 2048)]
     [SuppressMessage("ReSharper", "UnusedAutoPropertyAccessor.Global")]
     public int BufferSize { get; set; }
 
+    [Params(BenchmarkKey.Rsa3072, BenchmarkKey.MLKem768)]
+    [SuppressMessage("ReSharper", "UnusedAutoPropertyAccessor.Global")]
+    public BenchmarkKey Key { get; set; }
+
     [GlobalSetup]
     public void Setup()
     {
-        _rsa.FromXmlString(_publicKey);
+        _publicKey = BenchmarkKeys.Generate(Key).PublicKey;
+
         // Create realistic log entry data instead of random bytes
         var logEntry = new
         {
@@ -65,9 +68,8 @@ public class EncryptedLogStreamBenchmarks
     [Benchmark]
     public void EncryptedLogStreamWrite()
     {
-        EncryptionOptions options = new(_rsa, _keyId);
         using MemoryStream ms = new();
-        using LogWriter els = new(ms, options);
+        using LogWriter els = new(ms, _publicKey, _keyId);
         els.Write(_buffer, 0, _buffer.Length);
         els.Flush();
     }

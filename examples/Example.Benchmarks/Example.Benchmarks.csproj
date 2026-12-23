@@ -6,19 +6,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Serilog.Sinks.File.Encrypt\Serilog.Sinks.File.Encrypt.csproj" />
+    <ProjectReference Include="..\..\src\Serilog.Sinks.File.Decrypt\Serilog.Sinks.File.Decrypt.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
-    <PackageReference Include="Serilog" Version="4.2.0" />
+    <PackageReference Include="Serilog" Version="4.3.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
-  </ItemGroup>
-
-  <ItemGroup Condition="Exists('./public_key.xml')">
-    <EmbeddedResource
-      Include="./public_key.xml"
-      CopyToOutputDirectory="Never"
-      LogicalName="public_key.xml"
-    />
   </ItemGroup>
 </Project>

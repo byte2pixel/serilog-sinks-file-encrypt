@@ -4,6 +4,7 @@ using Example.Benchmarks.Keys;
 using Serilog;
 using Serilog.Core;
 using Serilog.Sinks.File.Encrypt;
+using Serilog.Sinks.File.Encrypt.Models;
 
 namespace Example.Benchmarks.Scenarios;
 
@@ -12,7 +13,7 @@ namespace Example.Benchmarks.Scenarios;
 public class BackgroundWorkerBenchmarks
 {
     private string _logDirectory = string.Empty;
-    private string _publicKey = string.Empty;
+    private EncryptionKey _publicKey = null!;
 
     [Params(true, false)]
     [SuppressMessage("ReSharper", "UnusedAutoPropertyAccessor.Global")]
@@ -22,10 +23,14 @@ public class BackgroundWorkerBenchmarks
     [SuppressMessage("ReSharper", "UnusedAutoPropertyAccessor.Global")]
     public int MessageCount { get; set; }
 
+    [Params(BenchmarkKey.Rsa3072, BenchmarkKey.MLKem768)]
+    [SuppressMessage("ReSharper", "UnusedAutoPropertyAccessor.Global")]
+    public BenchmarkKey Key { get; set; }
+
     [GlobalSetup]
     public void Setup()
     {
-        _publicKey = new KeyService().PublicKey;
+        _publicKey = BenchmarkKeys.Generate(Key).PublicKey;
         _logDirectory = Path.Join(
             Path.GetTempPath(),
             "BackgroundWorkerBenchmarks",

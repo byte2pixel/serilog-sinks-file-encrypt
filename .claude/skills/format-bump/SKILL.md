@@ -31,9 +31,11 @@ user that a bump is truly unavoidable (many changes fit inside the current forma
 6. **Tests**: byte-exact fixture tests for the frozen vN set; integrity/tamper tests for the
    new version (model on `V2IntegrityTests.cs`); seal/truncation semantics on net10.0.
    Run the `verify-v1-compat` skill — v1 must still pass untouched.
-7. **Docs**: update `.claude/rules/crypto-format.md`, `CHANGELOG.md` (breaking-changes
-   section with a compatibility matrix like the 6.0.0 entry), `SECURITY.md` if the threat
-   model moved, and the `resources/nuget/*.md` package docs.
+7. **Docs**: update `docs/format.md` (the normative byte-level spec: add the version's section,
+   and update the suite registry, fixture table and compatibility table), `.claude/rules/crypto-format.md`,
+   `CHANGELOG.md` (breaking-changes section, plus a row in the "Format versions" table of which
+   versions write and read each format), `SECURITY.md` if the threat model moved, and the
+   `resources/nuget/*.md` package docs.
 8. **Benchmark**: run the `benchmark` skill before/after — AAD or record layout changes hit
    the per-log-event hot path.
 9. **Version**: this requires a major version bump (see the `release` skill when shipping).

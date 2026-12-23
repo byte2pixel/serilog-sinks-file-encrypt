@@ -6,7 +6,7 @@
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Serilog.Sinks.File.Encrypt.svg)](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/LICENSE.md)
 
-A [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) hook that encrypts log files using RSA and AES-GCM hybrid encryption. This package provides secure logging by encrypting log data before writing to disk, ensuring sensitive information remains protected.
+A [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) hook that encrypts log files with AES-256-GCM, using RSA or post-quantum ML-KEM keys to protect each session's key. This package provides secure logging by encrypting log data before writing to disk, ensuring sensitive information remains protected.
 
 > [!WARNING]
 > **v6.0.0 Breaking Changes**
@@ -17,7 +17,8 @@ A [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) hook that e
 
 ## Features
 
-- **Hybrid Encryption**: Uses RSA for key exchange and AES-GCM for efficient, authenticated data encryption
+- **Hybrid Encryption**: Uses RSA or ML-KEM for key exchange and AES-256-GCM for efficient, authenticated data encryption
+- **Post-Quantum Keys (v3)**: ML-KEM-768, ML-KEM-1024 and a hybrid ML-KEM-768 + P-256 key protect each session's key against a future quantum attacker; see the [post-quantum guide](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/docs/post-quantum.md)
 - **Tamper-Evident Framing (v2)**: Frame order, session identity, and header metadata are bound into the AES-GCM authenticated data; a sealed log's truncation is cryptographically detectable
 - **Key Rotation**: Assign a key ID to `EncryptHooks`; the decryption layer selects the correct private key automatically
 - **Seamless Integration**: Plugs directly into [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) using file lifecycle hooks
@@ -31,13 +32,15 @@ A [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) hook that e
 
 ## Performance
 
-Production-ready performance with minimal overhead (v6.0.0 benchmark run, including the v2 format's
-per-frame authenticated data and end-of-log seal):
+Production-ready performance with minimal overhead (7.0.0 benchmark run on .NET 10, with an RSA-3072
+key and an ML-KEM-768 key):
 
-- ✅ **~5-13% time overhead** in real-world unbuffered scenarios (well under typical targets)
-- ✅ **~1.00x memory** — allocations are effectively identical to unencrypted logging
+- ✅ **Up to ~14% time overhead** in unbuffered scenarios (well under typical targets)
+- ✅ **~1.00x memory from 1,000 events per file** — 1.00-1.04x allocations at that size; a short file shows the header's fixed per-file allocation (about 1.4 KB with RSA-3072, 3.3 KB with ML-KEM-768), up to 1.23x at 100 small events
+- ✅ **Post-quantum keys add no per-event cost** — an ML-KEM-768 key only changes the once-per-file header
+- 🚀 **ML-KEM opens sessions faster** — a reader opens an ML-KEM-768 session 49x faster than an RSA-3072 one; the hybrid key (the CLI default) costs about 1.7 ms to write and 1.0 ms to read each file's header
 - ✅ **Integrity effectively free** — the v2 tamper-evidence features add no measurable cost over plain AES-GCM
-- 🚀 **Buffered mode is dramatically faster than non-encrypted unbuffered** — up to ~5x at high volume
+- 🚀 **Buffered mode is dramatically faster than non-encrypted unbuffered** — up to ~6x at high volume
 - ✅ **Zero lock contentions** — safe for multithreaded applications handled by Serilog.File.Sink
 
 **Buffering Trade-off:** While buffered writes provide excellent performance, they carry a risk of data loss if the application crashes before flushing. **Always call `Log.CloseAndFlush()` on application shutdown.**
@@ -244,7 +247,7 @@ Each file open starts a **session**: a header (`magic(8) + version(1) + keyId(32
 
 - Keep private keys secure and never include them in your application deployment
 - Store private keys in secure key management systems in production (Azure Key Vault, AWS Secrets Manager, etc.)
-- Use 2048-bit RSA keys minimum; the CLI default is 3072-bit (use 4096-bit for enhanced security)
+- Prefer a post-quantum key: the CLI's default is a hybrid ML-KEM-768 + P-256 key. For RSA keys use 3072-bit or larger (2048-bit is the enforced minimum; the CLI's RSA default is 3072-bit)
 - Restrict filesystem access to encrypted log files and private keys
 - Rotate keys periodically and use the `keyId` parameter to track which key encrypted which files
 
@@ -252,9 +255,10 @@ Each file open starts a **session**: a header (`magic(8) + version(1) + keyId(32
 
 This package protects the **confidentiality and integrity** of your log data, and — as of the v2 format — makes tampering *within* a session cryptographically detectable. Understand what it does and does not defend against before relying on it for security/audit purposes.
 
-**What is protected (v2 format, v6.0.0+)**
+**What is protected (v2 and v3 formats, v6.0.0+)**
 
-- ✅ **Confidentiality** — log contents are encrypted with AES-256-GCM and the per-session key is wrapped with RSA-OAEP-SHA256. Reading the logs requires the private key.
+- ✅ **Confidentiality** — log contents are encrypted with AES-256-GCM. The per-session key is wrapped with RSA-OAEP-SHA256 (v2), or protected by ML-KEM or the hybrid ML-KEM-768 + P-256 suite (v3). Reading the logs requires the private key.
+- ✅ **Harvest-now, decrypt-later resistance (v3 keys)** — a copied v3 log does not expose its session keys to a future quantum computer that breaks RSA or elliptic-curve cryptography alone. RSA logs do not have this property; see the [post-quantum guide](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/docs/post-quantum.md).
 - ✅ **Per-frame integrity** — every encrypted frame carries a 128-bit GCM authentication tag, so modifying the bytes of an existing frame is detected during decryption.
 - ✅ **Frame ordering and completeness within a session** — each frame's associated data binds the session header (version, keyId, wrapped key) and the frame's sequence number. Dropping, reordering, duplicating, or splicing frames between sessions fails authentication.
 - ✅ **Truncation of a cleanly closed log** — a sealed session's authenticated frame count exposes removed trailing frames (`SealCountMismatch`). A session with no seal is reported as **unsealed**: either the application crashed or the tail was truncated — the two are byte-for-byte indistinguishable *by design*, so the decryptor reports the ambiguity instead of silently claiming completeness.
@@ -283,7 +287,9 @@ All packages in this repository (`Serilog.Sinks.File.Encrypt`, `Serilog.Sinks.Fi
 
 - **.NET 10.0** (LTS), or a compatible higher runtime
 - A project using [Serilog.Sinks.File](https://github.com/serilog/serilog-sinks-file)
-- RSA key pair in XML or PEM format (generated via CLI tool or programmatically)
+- An RSA, ML-KEM or hybrid key pair (generated via the CLI tool or programmatically)
+- For ML-KEM and hybrid keys: Windows 11 24H2 or later, Windows Server 2025, or Linux with OpenSSL 3.5 or later. Not macOS on .NET 10. Check `CryptographicUtils.IsAlgorithmSupported` first.
+- Format details: [on-disk format specification](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/docs/format.md)
 
 > **Support policy:** This library targets .NET Long-Term Support (LTS) releases only. A new LTS TFM is added when it ships; the oldest LTS TFM is dropped when Microsoft ends support for it. Users on STS or EOL runtimes can pin an older package version that targets a compatible LTS TFM.
 

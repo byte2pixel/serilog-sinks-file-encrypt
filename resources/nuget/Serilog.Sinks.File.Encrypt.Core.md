@@ -16,6 +16,9 @@ All packages in this repository (`Serilog.Sinks.File.Encrypt`, `Serilog.Sinks.Fi
 
 ## What's Included
 
+- `KeyAlgorithm` — enum of the key algorithms: `Rsa`, `MLKem768`, `MLKem1024` and the hybrid `MLKem768WithECDiffieHellmanP256`
+- `CryptographicUtils.GenerateKeyPair` — generates PEM key pairs for a named `KeyAlgorithm` (the algorithm has no default), with an optional passphrase for the private key
+- `CryptographicUtils.IsAlgorithmSupported` — reports whether the platform can run an algorithm; ML-KEM needs Windows 11 24H2 or later, Windows Server 2025, or Linux with OpenSSL 3.5 or later
 - `CryptographicUtils.GenerateRsaKeyPair` — generates RSA key pairs (PEM by default), including an overload that produces passphrase-encrypted PKCS#8 PEM private keys
 - `CryptographicUtils.FromString` — RSA key import extension for XML, PEM, and passphrase-encrypted PKCS#8 PEM formats
 - `CryptographicUtils.IsEncryptedPem` — detects whether a key string is a passphrase-encrypted PKCS#8 PEM (`ENCRYPTED PRIVATE KEY`)
