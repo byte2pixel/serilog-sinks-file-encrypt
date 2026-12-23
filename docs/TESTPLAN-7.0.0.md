@@ -111,9 +111,9 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
   ```powershell
   serilog-encrypt decrypt $SB\logs\mixed.log -k $SB\rsa\private_key.pem --id console-key-2026 -k $SB\hybrid\private_key.pem --id console-key-2026
   ```
-      → exit 0; the output holds both runs' lines; the session table shows session 0 as
-      `v2 | console-key-2026 | rsa` and session 1 as `v3 | console-key-2026 | ml-kem-768-p256`,
-      both Sealed.
+  → exit 0; the output holds both runs' lines; the session table shows session 0 as
+  `v2 | console-key-2026 | rsa` and session 1 as `v3 | console-key-2026 | ml-kem-768-p256`,
+  both Sealed.
 - [ ] **4.2 One `--id` for all keys:** the same with a single `--id console-key-2026`, and
       `--force` because 4.1 wrote the output → same result.
 - [ ] **4.3 Only one key:** `decrypt $SB\logs\mixed.log -k $SB\rsa\private_key.pem --id
