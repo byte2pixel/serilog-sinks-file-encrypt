@@ -551,7 +551,7 @@ public sealed class ReencryptCommand(
                     session.Messages.ToString(),
                     session.FailedMessages.ToString(),
                     FormatSourceSeal(session),
-                    FormatAction(session.Action)
+                    FormatAction(session.Action, report.Output is not null)
                 );
             }
 
@@ -587,9 +587,15 @@ public sealed class ReencryptCommand(
             _ => Markup.Escape(session.SourceSealStatus),
         };
 
-    private static string FormatAction(SessionAction action) =>
+    /// <summary>
+    /// In a file that was not written, an intact session shows what an --allow-damaged run would
+    /// write for it, marked as not written so the table never contradicts the refusal.
+    /// </summary>
+    private static string FormatAction(SessionAction action, bool fileWritten) =>
         action switch
         {
+            SessionAction.Sealed when !fileWritten => "[dim]sealed, not written[/]",
+            SessionAction.Unsealed when !fileWritten => "[dim]unsealed, not written[/]",
             SessionAction.Sealed => "[green]sealed[/]",
             SessionAction.Unsealed => "[yellow]unsealed[/]",
             SessionAction.Empty => "[dim]empty, skipped[/]",

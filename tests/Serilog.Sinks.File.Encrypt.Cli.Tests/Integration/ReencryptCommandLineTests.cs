@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Sinks.File.Decrypt;
 using Serilog.Sinks.File.Decrypt.Models;
@@ -295,6 +296,34 @@ public class ReencryptCommandLineTests
         failedHeaders[0].GetProperty("position").GetInt64().ShouldBeGreaterThan(0);
         DecryptOutput("app.reencrypted.log", targetPrivate, out string text);
         text.ShouldBe("kept\n");
+    }
+
+    // A refused file writes nothing, so its table must not say an intact session was written.
+    [Fact]
+    public async Task RefusedFile_MarksItsIntactSessionAsNotWritten()
+    {
+        AddRsaTargetKey();
+        (string otherPublic, _) = CryptographicUtils.GenerateKeyPair(KeyAlgorithm.Rsa);
+        byte[] source =
+        [
+            .. Session(EncryptionKey.FromPem(_rsa.Public), "", ["kept\n"], seal: true),
+            .. Session(EncryptionKey.FromPem(otherPublic), "", ["no key\n"], seal: true),
+        ];
+        _fileSystem.AddFile("app.log", new MockFileData(source));
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "target_public.pem"
+        );
+
+        result.ExitCode.ShouldBe(ExitCodes.Damaged);
+        // The test console is 80 columns wide, so the cell wraps; drop the borders and join it.
+        string cells = Regex.Replace(result.Output.Replace("│", " "), @"\s+", " ");
+        cells.ShouldContain("Sealed sealed, not written");
     }
 
     [Fact]

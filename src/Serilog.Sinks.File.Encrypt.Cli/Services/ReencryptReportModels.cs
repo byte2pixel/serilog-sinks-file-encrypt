@@ -30,7 +30,9 @@ public enum ReencryptOutcome
 }
 
 /// <summary>
-/// What reencrypt wrote for one source session. Serialized by member name, such as "Sealed", in --json output.
+/// What reencrypt wrote for one source session. In a file refused as damaged, an intact session's
+/// Sealed or Unsealed is what a run with --allow-damaged would write, and nothing was written.
+/// Serialized by member name, such as "Sealed", in --json output.
 /// </summary>
 public enum SessionAction
 {
@@ -51,7 +53,8 @@ public enum SessionAction
 }
 
 /// <summary>
-/// One source session of a reencrypt run and what was written for it.
+/// One source session of a reencrypt run and what was written for it, or, in a file that was not
+/// written, what a run with --allow-damaged would write.
 /// </summary>
 /// <param name="Index">Zero-based order of the session in the source file.</param>
 /// <param name="FormatVersion">The source session's format version (1, 2 or 3).</param>
@@ -59,10 +62,10 @@ public enum SessionAction
 /// <param name="KeyAlgorithm">The algorithm that protected the source session, as <c>generate --algorithm</c> names it.</param>
 /// <param name="SourceSealStatus">The source session's seal status, as <c>decrypt</c> reports it.</param>
 /// <param name="DeclaredFrameCount">The frame count the source seal declared, when it authenticated.</param>
-/// <param name="Messages">Frames decrypted from the source and written again.</param>
+/// <param name="Messages">Frames decrypted from the source, which a written file holds again.</param>
 /// <param name="FailedMessages">Frames of the source that failed to decrypt.</param>
 /// <param name="Damaged">Whether the source failed verification: seal count mismatch, invalid seal or a failed frame.</param>
-/// <param name="Action">What was written for the session.</param>
+/// <param name="Action">What was written for the session; in a file with no output, see <see cref="SessionAction"/>.</param>
 public sealed record ReencryptSessionReport(
     int Index,
     int FormatVersion,
