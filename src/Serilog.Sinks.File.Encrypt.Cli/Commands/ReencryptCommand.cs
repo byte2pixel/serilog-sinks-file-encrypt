@@ -495,8 +495,8 @@ public sealed class ReencryptCommand(
             .. sink.FailedHeaders.Select(h => new FailedHeaderReport(h.Position, h.Reason)),
         ];
 
-        // A resync means the reader skipped bytes it could not decrypt, even where no header or
-        // session failed (for example data before the first session).
+        // A resync means the reader skipped bytes it could not decrypt, which is damage whatever
+        // else the reader counted.
         bool damaged =
             sessions.Exists(s => s.Damaged) || failedHeaders.Count > 0 || result.ResyncAttempts > 0;
 

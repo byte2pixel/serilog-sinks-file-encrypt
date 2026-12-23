@@ -401,8 +401,10 @@ public sealed class DecryptCommand(
                 writer.Error($"[red]✗ Failed:[/] {inputFile} - {ex.Message}");
                 reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Failed, ex.Message));
             }
-            catch (CryptographicException ex)
+            catch (Exception ex) when (ex is CryptographicException or InvalidDataException)
             {
+                // With --strict the reader throws InvalidDataException for damage it sees without
+                // decrypting, such as a wrong start marker or frame length.
                 writer.Error($"[red]✗ Decryption failed:[/] {inputFile} - {ex.Message}");
                 reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Failed, ex.Message));
             }

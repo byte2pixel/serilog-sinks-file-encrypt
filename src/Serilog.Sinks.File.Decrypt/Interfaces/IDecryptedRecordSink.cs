@@ -32,10 +32,11 @@ internal interface IDecryptedRecordSink
     void EndSession(SessionResult session, long? failedAtPosition);
 
     /// <summary>
-    /// Receives a session header that started with the magic bytes but could not be decrypted;
-    /// the reader skips to the next header. Only called in <see cref="ErrorHandlingMode.Skip"/>.
+    /// Receives each failure counted in <see cref="DecryptionResult.FailedHeaders"/>: a session
+    /// header that could not be decrypted, or unrecognized bytes where a header belongs. The reader
+    /// skips to the next header. Only called in <see cref="ErrorHandlingMode.Skip"/>.
     /// </summary>
-    /// <param name="position">The stream offset of the header's magic bytes.</param>
+    /// <param name="position">The stream offset where the header begins.</param>
     /// <param name="reason">Why the header failed.</param>
     void HeaderFailed(long position, string reason);
 }

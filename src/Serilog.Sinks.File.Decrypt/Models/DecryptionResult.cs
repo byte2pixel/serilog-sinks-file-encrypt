@@ -19,10 +19,18 @@ public sealed class DecryptionResult
     public int DecryptedMessages { get; init; }
 
     /// <summary>
+    /// <para>
     /// The number of decryption errors encountered while processing what appears
     /// to be a session header. This indicates issues with the session metadata,
     /// such as missing or corrupted headers that prevent identifying the session's
     /// decryption parameters.
+    /// </para>
+    /// <para>
+    /// Unrecognized bytes where a session header belongs, such as at the start of the log, count as
+    /// one failed header when the log holds a session elsewhere. They can be a session whose start
+    /// marker is damaged; other data, such as plain text written before encryption was turned on,
+    /// cannot be told apart from it.
+    /// </para>
     /// </summary>
     public int FailedHeaders { get; init; }
 
