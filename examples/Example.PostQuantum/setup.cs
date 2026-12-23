@@ -5,7 +5,7 @@ using Serilog.Sinks.File.Encrypt.Models;
 
 // Generates an RSA-3072 key pair and, where the platform supports it, an ML-KEM-768 key pair
 // into keys/. Existing key files are kept. Set PQ_KEY_PASSPHRASE to encrypt the private keys;
-// decrypt.cs and write.cs read the same variable.
+// decrypt.cs reads the same variable to open them.
 string passphrase = Environment.GetEnvironmentVariable("PQ_KEY_PASSPHRASE") ?? "";
 Directory.CreateDirectory("keys");
 

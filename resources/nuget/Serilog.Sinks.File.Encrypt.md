@@ -6,7 +6,7 @@
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Serilog.Sinks.File.Encrypt.svg)](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/LICENSE.md)
 
-A [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) hook that encrypts log files using RSA and AES-GCM hybrid encryption. This package provides secure logging by encrypting log data before writing to disk, ensuring sensitive information remains protected.
+A [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) hook that encrypts log files with AES-256-GCM, using RSA or post-quantum ML-KEM keys to protect each session's key. This package provides secure logging by encrypting log data before writing to disk, ensuring sensitive information remains protected.
 
 > [!WARNING]
 > **v6.0.0 Breaking Changes**
@@ -38,7 +38,7 @@ key and an ML-KEM-768 key):
 - ✅ **Up to ~14% time overhead** in unbuffered scenarios (well under typical targets)
 - ✅ **~1.00x memory** — allocations are effectively identical to unencrypted logging
 - ✅ **Post-quantum keys add no per-event cost** — an ML-KEM-768 key only changes the once-per-file header
-- 🚀 **ML-KEM opens sessions faster** — a reader opens an ML-KEM-768 session 49x faster than an RSA-3072 one
+- 🚀 **ML-KEM opens sessions faster** — a reader opens an ML-KEM-768 session 49x faster than an RSA-3072 one; the hybrid key (the CLI default) costs about 1.7 ms to write and 1.0 ms to read each file's header
 - ✅ **Integrity effectively free** — the v2 tamper-evidence features add no measurable cost over plain AES-GCM
 - 🚀 **Buffered mode is dramatically faster than non-encrypted unbuffered** — up to ~6x at high volume
 - ✅ **Zero lock contentions** — safe for multithreaded applications handled by Serilog.File.Sink

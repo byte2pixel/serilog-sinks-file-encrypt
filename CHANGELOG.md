@@ -65,7 +65,7 @@ With no `--algorithm`, `generate` now writes a hybrid ML-KEM-768 + P-256 key pai
 
 #### `DecryptionOptions.KeyProvider` is no longer required
 
-`KeyProvider` is now nullable so ML-KEM-only readers can omit it. Supply at least one of `KeyProvider` or `KemKeyProvider`. Reading an RSA file without a `KeyProvider` throws `InvalidOperationException`. Code that dereferences `options.KeyProvider` needs a null check, and `new EncryptHooks(null)` is now ambiguous between the two constructors (cast the argument).
+`KeyProvider` is now nullable so ML-KEM-only readers can omit it. Supply at least one of `KeyProvider` or `KemKeyProvider`. An RSA session read without a `KeyProvider` does not decrypt: the default `ErrorHandlingMode.Skip` counts it in `FailedHeaders`, and `ErrorHandlingMode.ThrowException` throws `InvalidOperationException`. Code that dereferences `options.KeyProvider` needs a null check, and `new EncryptHooks(null)` is now ambiguous between the two constructors (cast the argument).
 
 #### .NET 8.0 target removed
 

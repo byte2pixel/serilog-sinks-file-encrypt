@@ -82,8 +82,10 @@ serilog-encrypt generate --output ./keys
 ```
 
 This writes `public_key.pem` and `private_key.pem` into `./keys`. With no `--algorithm`, the key is
-the hybrid suite. The private key is passphrase-encrypted, and the passphrase comes from a prompt,
-`--passphrase-env NAME` or `--passphrase-file PATH`. Key files are written owner-only.
+the hybrid suite, unless `--key-size` or `--format` is given: either of those selects RSA, so command
+lines written for 6.x keep generating RSA keys. The private key is passphrase-encrypted, and the
+passphrase comes from a prompt, `--passphrase-env NAME` or `--passphrase-file PATH`. Key files are
+written owner-only.
 
 To name the algorithm, pass `--algorithm`:
 
@@ -91,8 +93,9 @@ To name the algorithm, pass `--algorithm`:
 serilog-encrypt generate --output ./keys --algorithm ml-kem-1024
 ```
 
-Accepted values are `ml-kem-768-p256`, `ml-kem-768`, `ml-kem-1024` and `rsa`. `--key-size` and
-`--format` apply to RSA only. With a post-quantum algorithm they are a usage error.
+Accepted values are `ml-kem-768-p256`, `ml-kem-768`, `ml-kem-1024` and `rsa`. Post-quantum keys are
+always PEM: with a post-quantum algorithm, `--key-size` and `--format Xml` are a usage error (exit 2),
+and `--format Pem` is accepted.
 
 Use `--plaintext` only for a throwaway key. Do not use it for a key that protects real logs.
 
@@ -144,9 +147,11 @@ var options = new DecryptionOptions
 ```
 
 Set **both** `KeyProvider` and `KemKeyProvider` when a file can contain RSA and ML-KEM sessions. The
-reader does not fall back from one to the other: an ML-KEM session with no `KemKeyProvider` fails
-with an `InvalidOperationException` that names the missing option, and so does an RSA session with
-no `KeyProvider`.
+reader does not fall back from one to the other, so an ML-KEM session with no `KemKeyProvider` does
+not decrypt, and neither does an RSA session with no `KeyProvider`. In the default
+`ErrorHandlingMode.Skip` such a session is counted in `DecryptionResult.FailedHeaders` and the reader
+goes on to the next session. In `ErrorHandlingMode.ThrowException` the reader stops with an
+`InvalidOperationException` that names the missing option.
 
 ## Switch-day rotation
 

@@ -47,12 +47,17 @@ dotnet tool install --global Serilog.Sinks.File.Encrypt.Cli
 using Serilog.Sinks.File.Decrypt;
 using Serilog.Sinks.File.Decrypt.Models;
 
-// Load your RSA private key (XML, PEM, and passphrase-encrypted PKCS#8 PEM are supported)
+// Load your private key: hybrid (the CLI default), ML-KEM or RSA. PEM, passphrase-encrypted
+// PKCS#8 PEM and, for RSA, XML are supported.
 string privateKey = File.ReadAllText("private_key.pem");
+using LocalKeyProvider keyProvider = new LocalKeyProvider("my-app-key-2026", privateKey);
 
+// LocalKeyProvider serves both options: KeyProvider reads RSA sessions, KemKeyProvider reads
+// ML-KEM and hybrid sessions.
 var options = new DecryptionOptions
 {
-    KeyProvider = new LocalKeyProvider("my-app-key-2026", privateKey)
+    KeyProvider = keyProvider,
+    KemKeyProvider = keyProvider,
 };
 
 // Decrypt a file
@@ -84,7 +89,7 @@ var keyMap = new Dictionary<string, string>
 };
 
 using LocalKeyProvider keyProvider = new LocalKeyProvider(keyMap);
-var options = new DecryptionOptions { KeyProvider = keyProvider };
+var options = new DecryptionOptions { KeyProvider = keyProvider, KemKeyProvider = keyProvider };
 
 await DecryptionUtils.DecryptLogFileAsync("logs/app.log", "logs/app-decrypted.log", options);
 ```
@@ -104,7 +109,7 @@ var keyMap = new Dictionary<string, string>
 };
 using LocalKeyProvider keyProvider = new LocalKeyProvider(keyMap);
 
-var options = new DecryptionOptions { KeyProvider = keyProvider };
+var options = new DecryptionOptions { KeyProvider = keyProvider, KemKeyProvider = keyProvider };
 
 // File-to-file
 await DecryptionUtils.DecryptLogFileAsync("logs/app.log", "logs/decrypted.log", options);
@@ -124,6 +129,7 @@ Choose how the decryption engine responds to corrupted or unreadable sections:
 var skipOptions = new DecryptionOptions
 {
     KeyProvider = keyProvider,
+    KemKeyProvider = keyProvider,
     ErrorHandlingMode = ErrorHandlingMode.Skip
 };
 
@@ -137,6 +143,7 @@ await DecryptionUtils.DecryptLogFileAsync(input, output, skipOptions, auditLogge
 var strictOptions = new DecryptionOptions
 {
     KeyProvider = keyProvider,
+    KemKeyProvider = keyProvider,
     ErrorHandlingMode = ErrorHandlingMode.ThrowException
 };
 
@@ -194,6 +201,7 @@ For a strict audit posture, set `RequireSealed` — combined with `ErrorHandling
 var auditOptions = new DecryptionOptions
 {
     KeyProvider = keyProvider,
+    KemKeyProvider = keyProvider,
     ErrorHandlingMode = ErrorHandlingMode.ThrowException,
     RequireSealed = true,
 };
@@ -230,7 +238,7 @@ public class AzureKeyVaultProvider : IKeyProvider
 }
 ```
 
-For ML-KEM (v3) files, implement `IKemKeyProvider` instead and set `DecryptionOptions.KemKeyProvider`. It receives a `KemDecapsulationRequest` (key id, algorithm and the encapsulation from the header) and returns the shared secret; for the hybrid ML-KEM-768 + P-256 algorithm that is the composite KEM's combined secret of both halves. `LocalKeyProvider` implements both interfaces, so one instance can hold an RSA key and an ML-KEM or hybrid key under the same key id. It reads a hybrid private key as two PKCS#8 PEM blocks in one text, the ML-KEM-768 key first and the P-256 key second, plain or passphrase-encrypted. Set `KeyProvider` for RSA sessions and `KemKeyProvider` for ML-KEM sessions; a file that holds both kinds needs both, and a session whose provider is not set fails with an `InvalidOperationException` that names the missing option; `SessionResult.KeyAlgorithm` reports which algorithm protected each session.
+For ML-KEM (v3) files, implement `IKemKeyProvider` instead and set `DecryptionOptions.KemKeyProvider`. It receives a `KemDecapsulationRequest` (key id, algorithm and the encapsulation from the header) and returns the shared secret; for the hybrid ML-KEM-768 + P-256 algorithm that is the composite KEM's combined secret of both halves. `LocalKeyProvider` implements both interfaces, so one instance can hold an RSA key and an ML-KEM or hybrid key under the same key id. It reads a hybrid private key as two PKCS#8 PEM blocks in one text, the ML-KEM-768 key first and the P-256 key second, plain or passphrase-encrypted. Set `KeyProvider` for RSA sessions and `KemKeyProvider` for ML-KEM sessions; a file that holds both kinds needs both. A session whose provider is not set does not decrypt: in the default `ErrorHandlingMode.Skip` it is counted in `DecryptionResult.FailedHeaders` and the reader goes on to the next session, and in `ErrorHandlingMode.ThrowException` the reader stops with an `InvalidOperationException` that names the missing option. `SessionResult.KeyAlgorithm` reports which algorithm protected each session.
 
 ## API Reference
 
