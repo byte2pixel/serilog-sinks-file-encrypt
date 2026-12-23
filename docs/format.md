@@ -144,8 +144,9 @@ session has **no seal record**. Its frames are the whole of the session.
 
 ## 7. Version 2
 
-v2 is the format written for RSA keys from 6.0.0 onward. It is byte-identical to v1 except for
-the version byte, which is `0x02`.
+v2 is the format written for RSA keys from 6.0.0 onward. Its session header is byte-identical to
+v1's except for the version byte, which is `0x02`. Unlike v1, its frames carry associated data
+(section 5), and a clean close adds a seal record (section 4).
 
 ### 7.1 Header
 

@@ -100,9 +100,14 @@ The fuller the bar the more memory used compared to baseline.
 │ █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  <=1.01x (unbuffered) │
 │ █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  1.01x (buffered)     │
 │ STATUS: AES could exceed 2x on smaller msgs                     │
-│         AES-GCM PASS; v6 and v7 allocations ~= baseline (<=1%)  │
+│         AES-GCM PASS; v6 and v7 ~= baseline at this size (<=1%) │
 └─────────────────────────────────────────────────────────────────┘
 ```
+
+The chart shows 1,000 medium entries. A short file shows the fixed per-file header: at 100 small
+entries the 7.0.0 run allocates 1.05× (RSA-3072) and 1.12× (ML-KEM-768) the baseline unbuffered,
+and 1.16× and 1.23× buffered. From 1,000 entries up every ratio is 1.00–1.04×.
+
 #### Throughput Benchmark Summary
 
 The fuller the bar the closer to matching baseline.
@@ -207,8 +212,8 @@ in the same overhead band as RSA-3072. The key only changes the once-per-file he
 🚀 **Faster Decryption With ML-KEM** - A reader opens an ML-KEM-768 session 49× faster than an
 RSA-3072 session.
 ✅ **Integrity Effectively Free** - The v2 format's AAD binding + end-of-log seal (v6.0.0) add no
-measurable cost: allocations are ~1.00x baseline (previously up to 1.2x) and the time-overhead
-band is unchanged vs v3.x.
+measurable per-event cost: allocations match the baseline at 10K entries (previously up to 1.2x),
+and the time-overhead band is unchanged vs v3.x. Short files show only the fixed per-file header.
 ✅ **Safe by Default** - Unbuffered mode has no data loss risk (only unflushed data at risk)  
 🚀 **Performance Mode Available** - Buffered mode is up to ~6x *faster* than no-encryption
 unbuffered at 10K entries (and every cleanly closed file still gets its seal on dispose)

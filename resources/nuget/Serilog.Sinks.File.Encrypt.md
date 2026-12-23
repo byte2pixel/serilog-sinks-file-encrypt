@@ -36,7 +36,7 @@ Production-ready performance with minimal overhead (7.0.0 benchmark run on .NET 
 key and an ML-KEM-768 key):
 
 - ✅ **Up to ~14% time overhead** in unbuffered scenarios (well under typical targets)
-- ✅ **~1.00x memory** — allocations are effectively identical to unencrypted logging
+- ✅ **~1.00x memory from 1,000 events per file** — 1.00-1.04x allocations at that size; a short file shows the header's fixed per-file allocation (about 1.4 KB with RSA-3072, 3.3 KB with ML-KEM-768), up to 1.23x at 100 small events
 - ✅ **Post-quantum keys add no per-event cost** — an ML-KEM-768 key only changes the once-per-file header
 - 🚀 **ML-KEM opens sessions faster** — a reader opens an ML-KEM-768 session 49x faster than an RSA-3072 one; the hybrid key (the CLI default) costs about 1.7 ms to write and 1.0 ms to read each file's header
 - ✅ **Integrity effectively free** — the v2 tamper-evidence features add no measurable cost over plain AES-GCM
