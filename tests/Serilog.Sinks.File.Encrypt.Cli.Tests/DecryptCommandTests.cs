@@ -1402,6 +1402,45 @@ public class DecryptCommandTests : CommandTestBase
     }
 
     [Fact]
+    public async Task ExecuteAsync_V3SessionBeforeRsaSessionOnPlatformWithoutMLKem_SkipsItAndKeepsTheRsaSession()
+    {
+        // A log rolled back from ML-KEM to RSA: the refused v3 header comes first, and the reader
+        // must count it as failed and resync to the RSA session rather than abort the file.
+        Pqc.RequireOrSkip(KeyAlgorithm.MLKem768);
+        (string rsaKeyPath, _) = AddMixedLogAndKeys(
+            KeyAlgorithm.MLKem768,
+            "A",
+            "B",
+            pqcSessionFirst: true
+        );
+        string output = Path.Join("logs", "mixed.decrypted.log");
+        DecryptCommand command = GetSut(algorithmSupport: RsaOnly());
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = MixedLog,
+            KeyFiles = [rsaKeyPath],
+            KeyIds = ["A"],
+            OutputPath = output,
+        };
+
+        int result = await command.ExecuteAsync(
+            new CommandContext(Arguments, Remaining, "decrypt", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        (
+            await FileSystem.File.ReadAllTextAsync(output, TestContext.Current.CancellationToken)
+        ).ShouldBe(RsaSessionLine);
+        string console = FlatOutput;
+        console.ShouldContain(
+            "1 session(s) use ml-kem-768 (key id 'B'), which this platform cannot decrypt."
+        );
+        console.ShouldContain("1 failed headers and 0 failed messages");
+    }
+
+    [Fact]
     public async Task ExecuteAsync_V3SessionOnPlatformWithoutMLKemWithStrict_FailsTheFileNamingTheRequirement()
     {
         Pqc.RequireOrSkip(KeyAlgorithm.MLKem768);
@@ -1449,7 +1488,8 @@ public class DecryptCommandTests : CommandTestBase
     private (string RsaKeyPath, string PqcKeyPath) AddMixedLogAndKeys(
         KeyAlgorithm algorithm,
         string rsaKeyId,
-        string pqcKeyId
+        string pqcKeyId,
+        bool pqcSessionFirst = false
     )
     {
         (string rsaPublic, string rsaPrivate) = CryptographicUtils.GenerateKeyPair(
@@ -1462,8 +1502,16 @@ public class DecryptCommandTests : CommandTestBase
         );
 
         using MemoryStream log = new();
-        WriteSession(log, EncryptionKey.FromPem(rsaPublic), rsaKeyId, RsaSessionLine);
-        WriteSession(log, EncryptionKey.FromPem(pqcPublic), pqcKeyId, PqcSessionLine);
+        if (pqcSessionFirst)
+        {
+            WriteSession(log, EncryptionKey.FromPem(pqcPublic), pqcKeyId, PqcSessionLine);
+            WriteSession(log, EncryptionKey.FromPem(rsaPublic), rsaKeyId, RsaSessionLine);
+        }
+        else
+        {
+            WriteSession(log, EncryptionKey.FromPem(rsaPublic), rsaKeyId, RsaSessionLine);
+            WriteSession(log, EncryptionKey.FromPem(pqcPublic), pqcKeyId, PqcSessionLine);
+        }
         FileSystem.AddFile(MixedLog, new MockFileData(log.ToArray()));
         ConfigureFileResolver(MixedLog);
 
