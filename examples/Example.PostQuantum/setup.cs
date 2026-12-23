@@ -4,16 +4,22 @@ using Serilog.Sinks.File.Encrypt;
 using Serilog.Sinks.File.Encrypt.Models;
 
 // Generates an RSA-3072 key pair and, where the platform supports it, an ML-KEM-768 key pair
-// into keys/. Existing key files are kept. Set PQ_KEY_PASSPHRASE to encrypt the private keys;
-// decrypt.cs reads the same variable to open them.
+// into keys/. A complete existing pair is kept. Set PQ_KEY_PASSPHRASE to encrypt the private
+// keys; decrypt.cs reads the same variable to open them.
 string passphrase = Environment.GetEnvironmentVariable("PQ_KEY_PASSPHRASE") ?? "";
 Directory.CreateDirectory("keys");
 
-GenerateIfMissing(KeyAlgorithm.Rsa, "rsa");
+if (!GenerateIfMissing(KeyAlgorithm.Rsa, "rsa"))
+{
+    return 1;
+}
 
 if (CryptographicUtils.IsAlgorithmSupported(KeyAlgorithm.MLKem768))
 {
-    GenerateIfMissing(KeyAlgorithm.MLKem768, "mlkem");
+    if (!GenerateIfMissing(KeyAlgorithm.MLKem768, "mlkem"))
+    {
+        return 1;
+    }
 }
 else
 {
@@ -22,12 +28,31 @@ else
 
 return 0;
 
-void GenerateIfMissing(KeyAlgorithm algorithm, string name)
+bool GenerateIfMissing(KeyAlgorithm algorithm, string name)
 {
-    if (File.Exists($"keys/{name}-public.pem"))
+    string publicPath = $"keys/{name}-public.pem";
+    string privatePath = $"keys/{name}-private.pem";
+    bool hasPublic = File.Exists(publicPath);
+    bool hasPrivate = File.Exists(privatePath);
+
+    if (hasPublic && hasPrivate)
     {
         Console.WriteLine($"keys/{name}-*.pem already exists; keeping it.");
-        return;
+        return true;
+    }
+
+    // A lone file is left by an interrupted run. Replacing a lone private key would lose the only
+    // key for logs already written with it, so a half pair stops setup instead.
+    if (hasPublic || hasPrivate)
+    {
+        (string present, string missing) = hasPublic
+            ? (publicPath, privatePath)
+            : (privatePath, publicPath);
+        Console.Error.WriteLine(
+            $"{present} exists but {missing} does not. Restore {missing}, or delete {present} "
+                + $"to generate a new {name} key pair."
+        );
+        return false;
     }
 
     (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(
@@ -44,4 +69,5 @@ void GenerateIfMissing(KeyAlgorithm algorithm, string name)
                     : "passphrase-encrypted private key)"
             )
     );
+    return true;
 }

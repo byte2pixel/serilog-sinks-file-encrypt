@@ -48,6 +48,10 @@ The private keys here are not passphrase-protected, to keep the example short. S
 `PQ_KEY_PASSPHRASE` before running `setup.cs` to encrypt them, and set it again before
 `decrypt.cs`. The CLI's default is the same: passphrase-protected PKCS#8 PEM.
 
+Running `setup.cs` again keeps a complete key pair. If only one file of a pair exists, for example
+after an interrupted run, it names the missing file and exits with code 1 instead of replacing the
+file that is there.
+
 ### 2. Write both sessions into one file
 
 ```bash
