@@ -76,12 +76,15 @@ Check a machine with `openssl version` on Linux. On Windows, build 26100 or late
 with different public keys give one file holding an RSA v2 session and a v3 session.
 
 - [ ] **3.1** Back up `examples\Example.Console\public_key.xml` (untracked) to
-      `$SB\public_key.xml.bak`. Copy `$SB\rsa\public_key.pem` over it and run
-      `dotnet run --project examples\Example.Console`.
-- [ ] **3.2** Copy `$SB\hybrid\public_key.pem` over the same file and run the example again.
-      Copy the day's `log*.txt` to `$SB\logs\mixed.log`. It holds two session headers
+      `$SB\public_key.xml.bak`. Write `$SB\rsa\public_key.pem` over it with
+      `Get-Content -Raw $SB\rsa\public_key.pem | Set-Content examples\Example.Console\public_key.xml`
+      and run `dotnet run --project examples\Example.Console`. Do not use `Copy-Item`: it keeps the
+      key file's older time, so the build does not embed the new key.
+- [ ] **3.2** Write `$SB\hybrid\public_key.pem` over the same file the same way and run the example
+      again. Copy the day's `log*.txt` to `$SB\logs\mixed.log`. It holds two session headers
       (two `FF 42 32 50` markers).
-- [ ] **3.3** Restore the example key from the backup.
+- [ ] **3.3** Restore the example key from the backup, then run
+      `dotnet build examples\Example.Console --no-incremental` so the build drops the test key.
 - [ ] **3.4 A session over 8 KB:** write `$SB\logs\big.log`, an RSA session and then a hybrid
       session, 200 lines each, so each is well over 8 KB. Run from the repo root:
 ```powershell
@@ -188,6 +191,15 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
   ```
   → both runs exit 0 and find 1 file; `$SB\glob` holds only `app`, `app.decrypted` and
   `app.reencrypted`.
+- [ ] **6.10 `--to` given a private key:** rerun 6.1 with `--to $SB\hybrid\private_key.pem
+      --force` → exit 2, "is a private key (ml-kem-768-p256), not a public key";
+      `mixed.reencrypted.log` is unchanged.
+- [ ] **6.11 Where a damaged session stops:** `serilog-encrypt reencrypt $SB\logs\cut40.log -k
+      $SB\rsa\private_key.pem --id console-key-2026 -k $SB\hybrid\private_key.pem --id
+      console-key-2026 --to $SB\hybrid\public_key.pem --to-id pq-2027 --allow-damaged --force` →
+      exit 0, "Session 1 could not be decrypted from byte N on", with N less than the file's
+      size. Repeat with `--json 2>$null | ConvertFrom-Json` →
+      `files[0].sessions[1].failedAtPosition` is N and `sessions[0].failedAtPosition` is null.
 
 ## 7. Platform without ML-KEM
 
