@@ -47,6 +47,29 @@ public sealed class LogReaderRecordSinkTests : EncryptionTestBase
         sink.FailedHeaders.ShouldBe([otherSessionOffset]);
     }
 
+    // Copilot's review of the re-encryption pull request: a header cut off by the end of the file
+    // was taken for a clean end, so nothing reported the damage.
+    [Fact]
+    public async Task DecryptToSinkAsync_NamesAHeaderCutOffByTheEndOfTheFile()
+    {
+        MemoryStream input = await CreateEncryptedStreamAsync(["kept\n"]);
+        long cutSessionOffset = input.Length;
+        input = await CreateAppendedMemoryStream(input, "cut off\n");
+        // The marker (8 bytes), the version byte and part of the key id: a writer stopped mid-header.
+        MemoryStream truncated = new(input.ToArray()[..(int)(cutSessionOffset + 20)]);
+        RecordingSink sink = new();
+
+        using LogReader reader = new(truncated, DecryptOptions);
+        DecryptionResult result = await reader.DecryptToSinkAsync(
+            sink,
+            TestContext.Current.CancellationToken
+        );
+
+        sink.Records.ShouldBe(["frame kept\n", "end Sealed"]);
+        sink.FailedHeaders.ShouldBe([cutSessionOffset]);
+        result.FailedHeaders.ShouldBe(1);
+    }
+
     private sealed class RecordingSink : IDecryptedRecordSink
     {
         public List<string> Records { get; } = [];

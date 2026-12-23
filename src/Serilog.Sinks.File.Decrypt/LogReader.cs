@@ -639,10 +639,10 @@ public sealed class LogReader : IDisposable
         _logger?.Information(
             "Possible header marker found at position attempting to read session header."
         );
-        byte[] version = new byte[1];
-        await _input.ReadExactlyAsync(version, cancellationToken);
         try
         {
+            byte[] version = new byte[1];
+            await _input.ReadExactlyAsync(version, cancellationToken);
             // An unknown version has no format profile, so SessionReader rejects it before reading the key.
             var sessionReader = new SessionReader();
             ReplaceContext(
@@ -665,6 +665,9 @@ public sealed class LogReader : IDisposable
                         or InvalidDataException
                         or NotSupportedException
                         or InvalidOperationException
+                        // A header cut off by the end of the stream is damage, not a clean end:
+                        // the header loop would otherwise end the file without recording it.
+                        or EndOfStreamException
                 )
             )
         {

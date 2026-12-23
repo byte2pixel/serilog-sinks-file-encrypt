@@ -47,6 +47,10 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 - New exit code `6`: a file held damaged sessions or undecryptable bytes and was not written.
 - Re-encryption cannot protect copies of old logs that were already taken; the [post-quantum guide](docs/post-quantum.md) says so and covers the switch.
 
+### Fixed
+
+- With `ErrorHandlingMode.Skip`, a session header cut off by the end of the file now counts in `FailedHeaders` instead of being taken for a clean end of the file. `serilog-encrypt decrypt` warns about it, and `reencrypt` refuses the file as damaged unless `--allow-damaged` is given.
+
 ### Format versions
 
 Which library versions write and read each on-disk format. The byte layout of each version is in
