@@ -40,10 +40,13 @@ public static class CommandAppConfiguration
             c.UseStrictParsing();
             c.AddCommand<GenerateCommand>(Generate)
                 .WithDescription(
-                    "Generate a new RSA key pair for log encryption. The private key is "
+                    "Generate a new key pair for log encryption: hybrid ML-KEM-768 + P-256 by default, "
+                        + "or ML-KEM-768, ML-KEM-1024 or RSA with --algorithm. The private key is "
                         + "passphrase-encrypted (PKCS#8 PEM) unless --plaintext is passed."
                 )
                 .WithExample(Generate, "--output", "./keys")
+                .WithExample(Generate, "-o", "./keys", "--algorithm", "ml-kem-768")
+                .WithExample(Generate, "-o", "./keys", "--algorithm", "rsa")
                 .WithExample(Generate, "-o", "./keys", "--key-size", "4096")
                 .WithExample(Generate, "-o", "./keys", "--passphrase-env", "MY_PASSPHRASE")
                 .WithExample(Generate, "-o", "./keys", "--passphrase-file", "passphrase.txt")
@@ -53,13 +56,26 @@ public static class CommandAppConfiguration
 
             c.AddCommand<DecryptCommand>(Decrypt)
                 .WithDescription(
-                    "Decrypt encrypted log files using an RSA private key. "
+                    "Decrypt encrypted log files using RSA, ML-KEM or hybrid private keys; "
+                        + "repeat -k (and --id) to decrypt a log written under several keys. "
                         + "Exit codes: 0 success, 1 runtime failure, 2 usage error or refused overwrite, "
                         + "3 no files matched, 4 nothing decrypted, 5 --require-sealed not met."
                 )
                 .WithExample(Decrypt, "app.log", "-k", PrivateKey)
                 .WithExample(Decrypt, "*.log", "-k", PrivateKey)
                 .WithExample(Decrypt, "logs/*.txt", "-k", PrivateKey, "--id", "")
+                .WithExample(
+                    Decrypt,
+                    "app.log",
+                    "-k",
+                    "rsa_key.pem",
+                    "--id",
+                    "A",
+                    "-k",
+                    "mlkem_key.pem",
+                    "--id",
+                    "B"
+                )
                 .WithExample(Decrypt, "app.log", "-k", PrivateKey, "-o", "decrypted.log")
                 .WithExample(Decrypt, "app.log", "-k", PrivateKey, "--strict")
                 .WithExample(Decrypt, "app.log", "-k", PrivateKey, "--force")

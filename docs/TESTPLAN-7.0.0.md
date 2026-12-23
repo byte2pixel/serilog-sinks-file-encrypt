@@ -1,0 +1,151 @@
+# 7.0.0 Post-Quantum CLI — Manual Acceptance Test Plan (build artifacts)
+
+Tests the packaged `serilog-encrypt` tool for the 7.0.0 post-quantum work
+([#141](https://github.com/byte2pixel/serilog-sinks-file-encrypt/issues/141)): `generate
+--algorithm`, the hybrid default, multi-key `decrypt`, the per-session key algorithm in the
+session table and `--json`, and the messages on a platform without ML-KEM.
+
+> **Status: not yet executed.** Tick each box during the release acceptance run.
+>
+> This plan covers what 7.0.0 changes. Everything else in the CLI is unchanged: run the
+> [6.0.0 plan](TESTPLAN-6.0.0.md) sections 2 to 5 as the regression pass, with one
+> substitution: where a 6.0.0 step runs `generate` without `--algorithm`, `--key-size` or
+> `--format` and expects an RSA key, add `--algorithm rsa`.
+>
+> Shell convention and the exit-code oracle are the 6.0.0 plan's. `$SB` is a scratch sandbox:
+>
+> ```powershell
+> $SB = "$env:TEMP\serilog-encrypt-testplan-7"
+> New-Item -ItemType Directory -Force $SB | Out-Null
+> $env:TP_PASS = "test-passphrase-7"
+> ```
+
+## Platforms
+
+| Platform | ML-KEM | Used for |
+|---|---|---|
+| Windows 11 24H2 or later, or Windows Server 2025 | Yes | Sections 1 to 5 |
+| Linux with OpenSSL 3.5 or later (for example Ubuntu 26.04) | Yes | Section 2.8 (Unix permissions) |
+| Linux with OpenSSL 3.0 (for example stock Ubuntu 24.04, or WSL) | No | Section 6 |
+| macOS | No (.NET 10) | Section 6, optional |
+
+Check a machine with `openssl version` on Linux. On Windows, build 26100 or later is 24H2.
+
+---
+
+## 1. Build and install the artifacts
+
+- [ ] **1.1** `dotnet tool restore` then `dotnet make` completes green, with no skipped PQC
+      test (CI runs with `REQUIRE_PQC=true`).
+- [ ] **1.2** Install the CLI from `./.artifacts/` pinned to the built version, as in the
+      6.0.0 plan step 1.3.
+- [ ] **1.3** `serilog-encrypt generate --help` lists `--algorithm` with the four names and
+      says `--key-size` is RSA only. `serilog-encrypt decrypt --help` says `-k` and `--id`
+      may repeat and shows the two-key example.
+
+## 2. `generate --algorithm`
+
+- [ ] **2.1 Default is the hybrid:**
+      `serilog-encrypt generate -o $SB\hybrid --passphrase-env TP_PASS` → exit 0,
+      "Successfully generated hybrid ML-KEM-768 + P-256 key pair!". `private_key.pem` holds
+      **two** `-----BEGIN ENCRYPTED PRIVATE KEY-----` blocks; `public_key.pem` holds two
+      `-----BEGIN PUBLIC KEY-----` blocks and no `PRIVATE`.
+- [ ] **2.2 Each algorithm:** repeat 2.1 with `--algorithm ml-kem-768` (`$SB\mlkem768`),
+      `ml-kem-1024` (`$SB\mlkem1024`) and `rsa` (`$SB\rsa`). ML-KEM files hold one block each;
+      the RSA public key is `-----BEGIN RSA PUBLIC KEY-----` and the message names RSA.
+- [ ] **2.3 Names ignore case:** `--algorithm ML-KEM-768` behaves as `ml-kem-768`.
+- [ ] **2.4 Unknown name:** `--algorithm ml-kem-512` → exit 2, the error lists
+      `rsa, ml-kem-768, ml-kem-1024, ml-kem-768-p256`, nothing written.
+- [ ] **2.5 RSA-only options:** `--algorithm ml-kem-768 --key-size 4096` → exit 2,
+      "--key-size applies to RSA keys only". `--algorithm ml-kem-1024 -f Xml --plaintext` →
+      exit 2, "PEM only". Nothing written in either case.
+- [ ] **2.6 6.x command lines keep generating RSA:** `generate -o $SB\legacy-size --key-size
+      4096 --plaintext` writes `-----BEGIN RSA PRIVATE KEY-----`; `generate -o $SB\legacy-xml
+      -f Xml --plaintext` writes `private_key.xml` starting `<RSAKeyValue>`.
+- [ ] **2.7 Windows ACL on a post-quantum key:** `icacls $SB\hybrid\private_key.pem` →
+      inheritance disabled, one ACE for your user. `public_key.pem` keeps inherited ACEs.
+- [ ] **2.8 Unix 600 on a post-quantum key:** on Linux with OpenSSL 3.5+, generate
+      `--algorithm ml-kem-768` onto the Linux filesystem → `ls -l` shows `-rw-------` for
+      `private_key.pem`.
+- [ ] **2.9 Plaintext post-quantum key:** `--algorithm ml-kem-768 --plaintext` →
+      `-----BEGIN PRIVATE KEY-----`, "NOT passphrase-protected" warning.
+
+## 3. Produce a mixed RSA and post-quantum log
+
+`Example.Console` appends to one log file per day under key id `console-key-2026`, so two runs
+with different public keys give one file holding an RSA v2 session and a v3 session.
+
+- [ ] **3.1** Back up `examples\Example.Console\public_key.xml` (untracked) to
+      `$SB\public_key.xml.bak`. Copy `$SB\rsa\public_key.pem` over it and run
+      `dotnet run --project examples\Example.Console`.
+- [ ] **3.2** Copy `$SB\hybrid\public_key.pem` over the same file and run the example again.
+      Copy the day's `log*.txt` to `$SB\logs\mixed.log`. It holds two session headers
+      (two `FF 42 32 50` markers).
+- [ ] **3.3** Restore the example key from the backup.
+
+## 4. `decrypt` with several keys
+
+Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
+
+- [ ] **4.1 One run, two keys, one id each:**
+      ```powershell
+      serilog-encrypt decrypt $SB\logs\mixed.log -k $SB\rsa\private_key.pem --id console-key-2026 -k $SB\hybrid\private_key.pem --id console-key-2026
+      ```
+      → exit 0; the output holds both runs' lines; the session table shows session 0 as
+      `v2 | console-key-2026 | rsa` and session 1 as `v3 | console-key-2026 | ml-kem-768-p256`,
+      both Sealed.
+- [ ] **4.2 One `--id` for all keys:** the same with a single `--id console-key-2026` → same
+      result.
+- [ ] **4.3 Only one key:** `-k $SB\rsa\private_key.pem --id console-key-2026` → exit 0, only
+      the RSA session decrypted, one failed header reported.
+- [ ] **4.4 Id count mismatch:** two `-k` and three `--id` → exit 2 naming
+      "2 key file(s) and 3 --id value(s)".
+- [ ] **4.5 Two RSA keys under one id:** `-k $SB\rsa\private_key.pem -k
+      $SB\legacy-size\private_key.pem` with no `--id` → exit 2, "check the --id values".
+- [ ] **4.6 Each post-quantum key alone:** for `mlkem768` and `mlkem1024`, write a log with
+      that key as in 3.1 and decrypt it with the matching private key → the table shows the
+      key's algorithm. A different post-quantum key → exit 4 (the header key check fails).
+- [ ] **4.7 Existing single-key lines:** `decrypt $SB\logs\mixed.log -k
+      $SB\rsa\private_key.pem --id console-key-2026 -o $SB\out.log --force` and `--id ""`
+      forms still parse.
+
+## 5. `--json`
+
+- [ ] **5.1** Rerun 4.1 with `--json 2>$null | ConvertFrom-Json` → `schemaVersion` is `1`;
+      `files[0].sessions[0].keyAlgorithm` is `rsa` and `sessions[1].keyAlgorithm` is
+      `ml-kem-768-p256`; every other field is as in 6.0.0.
+
+## 6. Platform without ML-KEM
+
+Run on Linux with OpenSSL 3.0 (stock Ubuntu 24.04 or WSL). Install the tool there from the
+artifacts, or publish it self-contained with
+`dotnet publish src/Serilog.Sinks.File.Encrypt.Cli -c Release -r linux-x64 --self-contained`.
+Copy `$SB\logs\mixed.log` and `$SB\rsa\private_key.pem` across.
+
+- [ ] **6.1** `serilog-encrypt generate -o ~/pq --algorithm ml-kem-768 --plaintext` → exit 1,
+      "ML-KEM-768 keys are not supported on this platform", naming OpenSSL 3.5, Windows 11
+      24H2, Windows Server 2025 and macOS, and suggesting `--algorithm rsa`. No files written.
+- [ ] **6.2** `serilog-encrypt generate -o ~/pq --plaintext` (the hybrid default) → the same
+      exit 1 and message.
+- [ ] **6.3** `serilog-encrypt generate -o ~/rsa --algorithm rsa --plaintext` → exit 0.
+- [ ] **6.4** `serilog-encrypt decrypt mixed.log -k private_key.pem --id console-key-2026`
+      → exit 0; the RSA session decrypts; an error line reads "1 session(s) use
+      ml-kem-768-p256 (key id 'console-key-2026'), which this platform cannot decrypt" with
+      the platform requirement.
+- [ ] **6.5** The same with `--strict` → exit 1, the file fails with the same requirement.
+- [ ] **6.6** Decrypt with a post-quantum private key copied from Windows → exit 1 naming the
+      platform requirement.
+
+## 7. Cleanup
+
+- [ ] Uninstall the tool, restore `examples/Example.Console/public_key.xml` from the backup,
+      remove `$SB` and the Linux-side folders.
+- [ ] `git status --porcelain -- tests/Serilog.Sinks.File.Decrypt.Tests/Fixtures/` prints
+      nothing.
+
+## Known coverage notes
+
+- The unsupported-platform paths are also covered by unit tests through the CLI's
+  `IAlgorithmSupport` seam, which plays a platform without ML-KEM on one that has it.
+- One passphrase serves every encrypted key in a `decrypt` run; keys under different
+  passphrases need separate runs.

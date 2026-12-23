@@ -32,7 +32,19 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 - `EncryptionKey.FromPem` and `EncryptHooks(string)` recognize the two-block key text, and the new `EncryptionKey.FromMLKemWithECDiffieHellman` takes the two keys directly. Any other mix of ML-KEM and elliptic-curve blocks (another curve, ML-KEM-1024, the other order, a third block) is rejected at construction with `NotSupportedException`.
 - `LocalKeyProvider` loads plain and passphrase-encrypted hybrid private keys. A key with either half wrong fails at the session header.
 
+#### CLI: post-quantum keys and multi-key decryption ([#141](https://github.com/byte2pixel/serilog-sinks-file-encrypt/issues/141))
+
+- `serilog-encrypt generate --algorithm rsa | ml-kem-768 | ml-kem-1024 | ml-kem-768-p256`. Post-quantum keys are PEM only, passphrase-encrypted by default and written owner-only, like RSA keys. `--key-size` and `--format Xml` apply to RSA only and are a usage error (exit 2) with a post-quantum algorithm.
+- On a platform without ML-KEM, `generate` with a post-quantum algorithm exits `1`, names the requirement (Linux with OpenSSL 3.5+, Windows 11 24H2 or Windows Server 2025; not macOS on .NET 10) and writes nothing.
+- `serilog-encrypt decrypt` reads the key type from each key file and accepts `-k` more than once. `--id` pairs with the keys in order, or one `--id` applies to every key, so a log holding an RSA session and an ML-KEM session decrypts in one run. Existing single `-k`/`--id` command lines are unchanged.
+- The session table gains an `Algorithm` column and each `--json` session gains `keyAlgorithm` (`rsa`, `ml-kem-768`, `ml-kem-1024` or `ml-kem-768-p256`). The addition is backward compatible, so `schemaVersion` stays `1`.
+- A v3 session on a platform without ML-KEM is reported with its key id, algorithm and the platform requirement, instead of only counting as a failed header. The file's other sessions still decrypt.
+
 ### ⚠️ Breaking Changes
+
+#### `serilog-encrypt generate` writes a hybrid key by default
+
+With no `--algorithm`, `generate` now writes a hybrid ML-KEM-768 + P-256 key pair instead of RSA-3072. Logs written with it use format v3, which 6.x cannot read, and it needs a platform with ML-KEM. Command lines that pass `--key-size` or `--format` keep generating RSA keys. Pass `--algorithm rsa` to keep RSA keys elsewhere, for example on macOS or in a fleet that still runs 6.x readers.
 
 #### `DecryptionOptions.KeyProvider` is no longer required
 

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Abstractions;
+using System.Security.Cryptography;
 using Serilog.Sinks.File.Encrypt.Cli.Infrastructure;
 using Serilog.Sinks.File.Encrypt.Models;
 using Spectre.Console;
@@ -9,20 +10,22 @@ using Spectre.Console.Cli;
 namespace Serilog.Sinks.File.Encrypt.Cli.Commands;
 
 /// <summary>
-/// Generates a new RSA public/private key pair and saves them to the specified output path.
-/// By default the private key is passphrase-encrypted (PKCS#8 PEM); pass --plaintext for a
-/// legacy unencrypted key.
+/// Generates a new public/private key pair (hybrid ML-KEM-768 + P-256, ML-KEM-768, ML-KEM-1024 or
+/// RSA) and saves them to the specified output path. By default the private key is
+/// passphrase-encrypted (PKCS#8 PEM); pass --plaintext for an unencrypted key.
 /// </summary>
 /// <param name="writer">The verbosity-aware console writer.</param>
 /// <param name="fileSystem">The file system.</param>
 /// <param name="passphraseResolver">Resolves the private-key passphrase from file, environment, or prompt.</param>
 /// <param name="keyFileWriter">Writes key files, restricting the private key to the current user.</param>
+/// <param name="algorithmSupport">Tells which key algorithms this platform can use.</param>
 [SuppressMessage("ReSharper", "ClassNeverInstantiated.Global")]
 public sealed class GenerateCommand(
     IConsoleWriter writer,
     IFileSystem fileSystem,
     IPassphraseResolver passphraseResolver,
-    IKeyFileWriter keyFileWriter
+    IKeyFileWriter keyFileWriter,
+    IAlgorithmSupport algorithmSupport
 ) : Command<GenerateCommand.Settings>
 {
     /// <summary>
@@ -38,22 +41,44 @@ public sealed class GenerateCommand(
         public string OutputPath { get; init; } = string.Empty;
 
         /// <summary>
-        /// The size of the RSA key in bits.
+        /// The key algorithm, by its CLI name (see <see cref="KeyAlgorithmNames"/>). When it is not
+        /// given, --key-size or --format selects RSA, as before these options had an algorithm to
+        /// go with; otherwise the hybrid ML-KEM-768 + P-256 suite is generated.
         /// </summary>
-        [CommandOption("--key-size <KEY_SIZE>")]
-        [Description("The size of the RSA key in bits (default: 3072)")]
-        [DefaultValue(3072)]
-        public int KeySize { get; init; } = 3072;
+        [CommandOption("--algorithm <ALGORITHM>")]
+        [Description(
+            "The key algorithm: ml-kem-768-p256 (hybrid, recommended), ml-kem-768, ml-kem-1024 or rsa. "
+                + "Default: ml-kem-768-p256, or rsa when --key-size or --format is given"
+        )]
+        public string? Algorithm { get; init; }
 
         /// <summary>
-        /// The export format for the RSA keys. Xml is legacy: it has no encrypted
-        /// representation and requires --plaintext.
+        /// The size of the RSA key in bits; 3072 when not given. RSA only.
+        /// </summary>
+        [CommandOption("--key-size <KEY_SIZE>")]
+        [Description("The size of the RSA key in bits (default: 3072). RSA only")]
+        public int? KeySize { get; init; }
+
+        /// <summary>
+        /// The export format for RSA keys; Pem when not given. Xml is legacy: it has no
+        /// encrypted representation and requires --plaintext. ML-KEM keys are always Pem.
         /// </summary>
         [CommandOption("-f|--format <FORMAT>")]
         [Description(
-            "The encoding format (Pem or Xml) for the RSA keys (default: Pem). Xml is legacy and requires --plaintext."
+            "The encoding format (Pem or Xml) for RSA keys (default: Pem). Xml is legacy, RSA only, and requires --plaintext."
         )]
-        public KeyFormat Format { get; init; } = KeyFormat.Pem;
+        public KeyFormat? Format { get; init; }
+
+        /// <summary>
+        /// The algorithm this invocation generates: <see cref="Algorithm"/> when given, RSA when
+        /// only an RSA option (--key-size or --format) is given, so command lines written before
+        /// --algorithm existed keep generating RSA keys, and otherwise <see cref="KeyAlgorithmNames.Default"/>.
+        /// Only meaningful after <see cref="Validate"/> succeeded.
+        /// </summary>
+        internal KeyAlgorithm ResolvedAlgorithm =>
+            KeyAlgorithmNames.TryParse(Algorithm, out KeyAlgorithm algorithm) ? algorithm
+            : KeySize is not null || Format is not null ? KeyAlgorithm.Rsa
+            : KeyAlgorithmNames.Default;
 
         /// <summary>
         /// Name of an environment variable holding the private-key passphrase.
@@ -94,6 +119,30 @@ public sealed class GenerateCommand(
         /// <inheritdoc />
         public override ValidationResult Validate()
         {
+            if (Algorithm is not null && !KeyAlgorithmNames.TryParse(Algorithm, out _))
+            {
+                return ValidationResult.Error(
+                    $"✗ Error: unknown algorithm '{Algorithm}'. Use one of: {string.Join(", ", KeyAlgorithmNames.All)}."
+                );
+            }
+
+            if (ResolvedAlgorithm != KeyAlgorithm.Rsa)
+            {
+                if (KeySize is not null)
+                {
+                    return ValidationResult.Error(
+                        $"✗ Error: --key-size applies to RSA keys only; {Algorithm} keys have a fixed size."
+                    );
+                }
+
+                if (Format == KeyFormat.Xml)
+                {
+                    return ValidationResult.Error(
+                        $"✗ Error: {Algorithm} keys are written as PEM only; the Xml format is for RSA keys."
+                    );
+                }
+            }
+
             if (Format == KeyFormat.Xml && !Plaintext)
             {
                 return ValidationResult.Error(
@@ -113,7 +162,7 @@ public sealed class GenerateCommand(
     }
 
     /// <summary>
-    /// Generates a new RSA key pair and writes them to the specified output path.
+    /// Generates a new key pair and writes it to the specified output path.
     /// </summary>
     /// <param name="context">The command context.</param>
     /// <param name="settings">The generate settings.</param>
@@ -126,6 +175,13 @@ public sealed class GenerateCommand(
     )
     {
         writer.Verbosity = settings.Verbosity;
+        KeyAlgorithm algorithm = settings.ResolvedAlgorithm;
+        if (!algorithmSupport.IsSupported(algorithm))
+        {
+            WritePlatformError(algorithm);
+            return ExitCodes.RuntimeFailure;
+        }
+
         try
         {
             // Ensure output directory exists
@@ -135,7 +191,7 @@ public sealed class GenerateCommand(
                 writer.Info($"[yellow]Created directory:[/] {settings.OutputPath}");
             }
 
-            string fileExt = settings.Format.ToString().ToLowerInvariant();
+            string fileExt = (settings.Format ?? KeyFormat.Pem).ToString().ToLowerInvariant();
 
             // Define file paths
             string privateKeyPath = fileSystem.Path.Join(
@@ -184,21 +240,18 @@ public sealed class GenerateCommand(
                 }
             }
 
-            // Generate the RSA key pair
-            (string publicKey, string privateKey) keyPair = passphrase is null
-                ? CryptographicUtils.GenerateRsaKeyPair(settings.KeySize, settings.Format)
-                : CryptographicUtils.GenerateRsaKeyPair(
-                    settings.KeySize,
-                    settings.Format,
-                    passphrase
-                );
+            (string publicKey, string privateKey) keyPair = GenerateKeyPair(
+                settings,
+                algorithm,
+                passphrase
+            );
 
             // Write keys to files; the private key is restricted to the current user
             keyFileWriter.WritePrivateKey(privateKeyPath, keyPair.privateKey);
             keyFileWriter.WritePublicKey(publicKeyPath, keyPair.publicKey);
 
             // Output success message
-            writer.Info($"[green]✓ Successfully generated RSA key pair![/]");
+            writer.Info($"[green]✓ Successfully generated {DisplayName(algorithm)} key pair![/]");
             writer.BlankLine();
             writer.Info($"[red]Private Key:[/] {privateKeyPath}");
             writer.Info($"[yellow]Public Key:[/] {publicKeyPath}");
@@ -234,10 +287,58 @@ public sealed class GenerateCommand(
             writer.Error($"[red]Access denied to output path: {ex.Message}[/]");
             return ExitCodes.RuntimeFailure;
         }
-        catch (System.Security.Cryptography.CryptographicException ex)
+        catch (PlatformNotSupportedException)
         {
-            writer.Error($"[red]Error generating RSA key pair: {ex.Message}[/]");
+            WritePlatformError(algorithm);
+            return ExitCodes.RuntimeFailure;
+        }
+        catch (CryptographicException ex)
+        {
+            writer.Error(
+                $"[red]Error generating {DisplayName(algorithm)} key pair: {ex.Message}[/]"
+            );
             return ExitCodes.RuntimeFailure;
         }
     }
+
+    private static (string publicKey, string privateKey) GenerateKeyPair(
+        Settings settings,
+        KeyAlgorithm algorithm,
+        string? passphrase
+    )
+    {
+        if (algorithm != KeyAlgorithm.Rsa)
+        {
+            return CryptographicUtils.GenerateKeyPair(algorithm, passphrase);
+        }
+
+        // RSA keeps its own generator for the --key-size and --format options GenerateKeyPair lacks.
+        int keySize = settings.KeySize ?? DefaultRsaKeySize;
+        KeyFormat format = settings.Format ?? KeyFormat.Pem;
+        return passphrase is null
+            ? CryptographicUtils.GenerateRsaKeyPair(keySize, format)
+            : CryptographicUtils.GenerateRsaKeyPair(keySize, format, passphrase);
+    }
+
+    private void WritePlatformError(KeyAlgorithm algorithm)
+    {
+        writer.Error(
+            $"[red]✗ {DisplayName(algorithm)} keys are not supported on this platform.[/] {KeyAlgorithmNames.PlatformRequirement}"
+        );
+        writer.Warning(
+            $"[yellow]Pass --algorithm {KeyAlgorithmNames.Rsa} to generate an RSA key instead.[/]"
+        );
+    }
+
+    private static string DisplayName(KeyAlgorithm algorithm) =>
+        algorithm switch
+        {
+            KeyAlgorithm.Rsa => "RSA",
+            KeyAlgorithm.MLKem768 => "ML-KEM-768",
+            KeyAlgorithm.MLKem1024 => "ML-KEM-1024",
+            KeyAlgorithm.MLKem768WithECDiffieHellmanP256 => "hybrid ML-KEM-768 + P-256",
+            _ => algorithm.ToString(),
+        };
+
+    private const int DefaultRsaKeySize = 3072;
 }

@@ -5,13 +5,14 @@ using System.Security.Cryptography;
 using Serilog.Sinks.File.Decrypt;
 using Serilog.Sinks.File.Decrypt.Models;
 using Serilog.Sinks.File.Encrypt.Cli.Infrastructure;
+using Serilog.Sinks.File.Encrypt.Models;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
 namespace Serilog.Sinks.File.Encrypt.Cli.Commands;
 
 /// <summary>
-/// Command to decrypt an encrypted log file using an RSA private key
+/// Command to decrypt encrypted log files with one or more RSA, ML-KEM or hybrid private keys.
 /// </summary>
 /// <param name="writer">The verbosity-aware console writer</param>
 /// <param name="fileSystem">The file system</param>
@@ -19,6 +20,7 @@ namespace Serilog.Sinks.File.Encrypt.Cli.Commands;
 /// <param name="outputResolver">The service that resolves the output path where the decrypted file will be saved.</param>
 /// <param name="passphraseResolver">Resolves the private-key passphrase when the key file is encrypted.</param>
 /// <param name="reporter">Renders the per-file/session report tables and the --json payload.</param>
+/// <param name="algorithmSupport">Tells which key algorithms this platform can use.</param>
 [SuppressMessage("ReSharper", "ClassNeverInstantiated.Global")]
 public sealed class DecryptCommand(
     IConsoleWriter writer,
@@ -26,7 +28,8 @@ public sealed class DecryptCommand(
     IInputResolver inputResolver,
     IOutputResolver outputResolver,
     IPassphraseResolver passphraseResolver,
-    IDecryptReporter reporter
+    IDecryptReporter reporter,
+    IAlgorithmSupport algorithmSupport
 ) : AsyncCommand<DecryptCommand.Settings>
 {
     /// <summary>
@@ -49,16 +52,17 @@ public sealed class DecryptCommand(
         internal const string DefaultKeyFile = "private_key.pem";
 
         /// <summary>
-        /// The path to the RSA private key file in XML or PEM format. Passphrase-encrypted
-        /// PKCS#8 PEM keys are supported; the passphrase is resolved from
+        /// The private key files: RSA in XML or PEM format, ML-KEM or hybrid ML-KEM-768 + P-256
+        /// in PEM format. The key type is read from each file. Passphrase-encrypted PKCS#8 PEM
+        /// keys are supported; one passphrase, resolved from
         /// --passphrase-file/--passphrase-env/SERILOG_ENCRYPT_PASSPHRASE or an interactive
-        /// prompt.
+        /// prompt, serves every encrypted key. Empty means <see cref="DefaultKeyFile"/>.
         /// </summary>
         [CommandOption("-k|--key <KEY>")]
         [Description(
-            "The file containing the RSA private key in XML or PEM format (encrypted PKCS#8 PEM supported)"
+            "A private key file: RSA (XML or PEM), ML-KEM or hybrid (PEM); encrypted PKCS#8 PEM supported. Repeat for several keys; the key type is read from the file (default: private_key.pem)"
         )]
-        public string KeyFile { get; init; } = DefaultKeyFile;
+        public string[] KeyFiles { get; init; } = [];
 
         /// <summary>
         /// Name of an environment variable holding the private-key passphrase.
@@ -75,14 +79,46 @@ public sealed class DecryptCommand(
         public string? PassphraseFile { get; init; }
 
         /// <summary>
-        /// The id of the key to use for decryption. This should match exactly the key id used during encryption.
-        /// If not specified, the default key id of "" (empty string) will be used.
-        /// The CLI currently only supports decrypting with a single key. If you need multiple keys
-        /// use the underlying library directly in your own application.
+        /// The key ids, matching exactly the ids used during encryption. Give none for the
+        /// default id "" (empty string), one to apply to every key, or one per key in the order
+        /// of the keys.
         /// </summary>
-        [CommandOption("--id")]
-        [Description("The id of the key to use for decryption.(default: \"\")")]
-        public string KeyId { get; init; } = string.Empty;
+        [CommandOption("--id <ID>")]
+        [Description(
+            "The key id used during encryption. One --id applies to every key; repeat it to pair one id with each --key in order (default: \"\")"
+        )]
+        public string[] KeyIds { get; init; } = [];
+
+        /// <summary>
+        /// The key files to load: <see cref="KeyFiles"/>, or <see cref="DefaultKeyFile"/> when none was given.
+        /// </summary>
+        internal IReadOnlyList<string> EffectiveKeyFiles =>
+            KeyFiles is { Length: > 0 } ? KeyFiles : [DefaultKeyFile];
+
+        /// <summary>
+        /// Pairs each key file with its key id: no --id gives every key the empty id, one --id
+        /// applies to every key, otherwise the ids pair with the keys in order. Validation has
+        /// already refused any other count.
+        /// </summary>
+        internal IReadOnlyList<(string KeyFile, string KeyId)> KeyAssignments()
+        {
+            string[] ids = KeyIds ?? [];
+            return
+            [
+                .. EffectiveKeyFiles.Select(
+                    (file, i) =>
+                        (
+                            file,
+                            ids.Length switch
+                            {
+                                0 => string.Empty,
+                                1 => ids[0],
+                                _ => ids[i],
+                            }
+                        )
+                ),
+            ];
+        }
 
         /// <summary>
         /// The output directory or file path. If not specified, files are decrypted in place with .decrypted extension.
@@ -161,18 +197,29 @@ public sealed class DecryptCommand(
             return ValidationResult.Error("✗ Error: Input path is required.");
         }
 
-        if (!fileSystem.File.Exists(settings.KeyFile))
+        int keyCount = settings.EffectiveKeyFiles.Count;
+        int idCount = settings.KeyIds?.Length ?? 0;
+        if (idCount > 1 && idCount != keyCount)
         {
+            return ValidationResult.Error(
+                $"✗ Error: {keyCount} key file(s) and {idCount} --id value(s) given. Give one --id for every key, or one --id per --key in the same order."
+            );
+        }
+
+        foreach (string keyFile in settings.EffectiveKeyFiles)
+        {
+            if (fileSystem.File.Exists(keyFile))
+            {
+                continue;
+            }
+
             // 6.0.0 changed the default from private_key.xml to private_key.pem — point
             // users with an old key at the fix instead of a bare not-found error.
             string hint =
-                settings.KeyFile == Settings.DefaultKeyFile
-                && fileSystem.File.Exists("private_key.xml")
+                keyFile == Settings.DefaultKeyFile && fileSystem.File.Exists("private_key.xml")
                     ? " Found 'private_key.xml' — pass -k private_key.xml to use it."
                     : string.Empty;
-            return ValidationResult.Error(
-                $"✗ Error: Key file '{settings.KeyFile}' does not exist.{hint}"
-            );
+            return ValidationResult.Error($"✗ Error: Key file '{keyFile}' does not exist.{hint}");
         }
 
         if (fileSystem.Directory.Exists(settings.InputPath))
@@ -217,14 +264,17 @@ public sealed class DecryptCommand(
 
         try
         {
-            writer.Info($"[blue]Reading private key from:[/] {settings.KeyFile}");
-            string rsaPrivateKey = await fileSystem.File.ReadAllTextAsync(
-                settings.KeyFile,
-                cancellationToken
-            );
+            List<KeyValuePair<string, string>> keys = [];
+            foreach ((string keyFile, string keyId) in settings.KeyAssignments())
+            {
+                writer.Info($"[blue]Reading private key from:[/] {keyFile}");
+                keys.Add(
+                    new(keyId, await fileSystem.File.ReadAllTextAsync(keyFile, cancellationToken))
+                );
+            }
 
             string? passphrase = null;
-            if (CryptographicUtils.IsEncryptedPem(rsaPrivateKey))
+            if (keys.Exists(key => CryptographicUtils.IsEncryptedPem(key.Value)))
             {
                 try
                 {
@@ -284,11 +334,34 @@ public sealed class DecryptCommand(
                 )
                 .CreateLogger();
 
-            LocalKeyProvider keyProvider = new(settings.KeyId, rsaPrivateKey, passphrase);
+            LocalKeyProvider keyProvider;
+            try
+            {
+                keyProvider = new LocalKeyProvider(keys, passphrase);
+            }
+            catch (PlatformNotSupportedException ex)
+            {
+                writer.Error($"[red]✗ {ex.Message}[/]");
+                writer.Warning($"[yellow]{KeyAlgorithmNames.PlatformRequirement}[/]");
+                return ExitCodes.RuntimeFailure;
+            }
+            catch (ArgumentException ex)
+            {
+                // Two keys of one kind under one id: the --id values given pair the keys wrongly.
+                writer.Error($"[red]✗ {ex.Message}[/]");
+                writer.Warning(
+                    $"[yellow]Each key id holds at most one RSA key and one ML-KEM or hybrid key; check the --id values.[/]"
+                );
+                return ExitCodes.UsageError;
+            }
+
+            using LocalKeyProvider ownedKeyProvider = keyProvider;
+            PlatformCheckingKemKeyProvider kemKeyProvider = new(keyProvider, algorithmSupport);
 
             DecryptionOptions decryptionOptions = new()
             {
                 KeyProvider = keyProvider,
+                KemKeyProvider = kemKeyProvider,
                 ErrorHandlingMode = errorMode,
                 RequireSealed = settings.RequireSealed,
             };
@@ -299,6 +372,7 @@ public sealed class DecryptCommand(
                 settings,
                 filesToDecrypt,
                 decryptionOptions,
+                kemKeyProvider,
                 cancellationToken
             );
 
@@ -362,12 +436,14 @@ public sealed class DecryptCommand(
     /// <param name="settings">The command settings.</param>
     /// <param name="filesToDecrypt">The list of files to decrypt</param>
     /// <param name="decryptionOptions">The decryption options.</param>
+    /// <param name="kemKeyProvider">The ML-KEM provider that keeps the sessions this platform refused.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns></returns>
     private async Task<List<FileReport>> ProcessFilesAsync(
         Settings settings,
         IReadOnlyList<string> filesToDecrypt,
         DecryptionOptions decryptionOptions,
+        PlatformCheckingKemKeyProvider kemKeyProvider,
         CancellationToken cancellationToken
     )
     {
@@ -441,6 +517,8 @@ public sealed class DecryptCommand(
                     );
                 }
 
+                ReportUnsupportedSessions(inputFile, kemKeyProvider);
+
                 if (result.NothingDecrypted)
                 {
                     writer.Warning(
@@ -490,9 +568,48 @@ public sealed class DecryptCommand(
                 writer.Error($"[red]✗ Decryption failed:[/] {inputFile} - {ex.Message}");
                 reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Failed, ex.Message));
             }
+            catch (PlatformNotSupportedException ex)
+            {
+                // --strict stops at the first session this platform cannot read.
+                kemKeyProvider.TakeUnsupported();
+                writer.Error($"[red]✗ Decryption failed:[/] {inputFile} - {ex.Message}");
+                reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Failed, ex.Message));
+            }
         }
 
         return reports;
+    }
+
+    /// <summary>
+    /// Names the ML-KEM sessions of <paramref name="inputFile"/> that this platform could not
+    /// decrypt, which the reader itself only counts as failed headers.
+    /// </summary>
+    private void ReportUnsupportedSessions(
+        string inputFile,
+        PlatformCheckingKemKeyProvider kemKeyProvider
+    )
+    {
+        foreach (
+            IGrouping<
+                (KeyAlgorithm Algorithm, string KeyId),
+                (string KeyId, KeyAlgorithm Algorithm)
+            > group in kemKeyProvider
+                .TakeUnsupported()
+                .GroupBy(session => (session.Algorithm, session.KeyId))
+        )
+        {
+            string algorithm = KeyAlgorithmNames.ToName(group.Key.Algorithm);
+            writer.Error(
+                $"[red]✗ {group.Count()} session(s) use {algorithm} (key id '{group.Key.KeyId}'), which this platform cannot decrypt.[/] {KeyAlgorithmNames.PlatformRequirement}"
+            );
+            _logger?.Error(
+                "{InputFile}: {Count} {Algorithm} session(s) under key id {KeyId} skipped: this platform has no ML-KEM support.",
+                inputFile,
+                group.Count(),
+                algorithm,
+                group.Key.KeyId
+            );
+        }
     }
 
     private static FileReport MapReport(
@@ -517,6 +634,7 @@ public sealed class DecryptCommand(
                     s.Index,
                     s.FormatVersion,
                     s.KeyId,
+                    KeyAlgorithmNames.ToName(s.KeyAlgorithm),
                     s.SealStatus.ToString(),
                     s.DeclaredFrameCount,
                     s.DecryptedMessages,
