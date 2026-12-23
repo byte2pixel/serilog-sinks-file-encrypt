@@ -1,8 +1,9 @@
 namespace Serilog.Sinks.File.Decrypt.Tests;
 
 /// <summary>
-/// Tests for the computed signals on <see cref="DecryptionResult"/>, in particular
-/// <see cref="DecryptionResult.NothingDecrypted"/> (#84).
+/// Tests for the computed signals on <see cref="DecryptionResult"/>:
+/// <see cref="DecryptionResult.NothingDecrypted"/> (#84) and
+/// <see cref="DecryptionResult.AllSessionsSealed"/> (#83, and #111 for an empty result).
 /// </summary>
 public sealed class DecryptionResultTests : EncryptionTestBase
 {
@@ -64,6 +65,31 @@ public sealed class DecryptionResultTests : EncryptionTestBase
         };
 
         result.AllSessionsSealed.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task AllSessionsSealed_FalseWhenASessionHeaderFailed()
+    {
+        // Source: a defect found in the 7.0.0 acceptance run. A log rotated to a key this reader
+        // does not have passed as all sealed with the second session missing from the output.
+        MemoryStream log = await CreateEncryptedStreamAsync("before the rotation\n");
+        (string rotatedPublicKey, _) = CryptographicUtils.GenerateRsaKeyPair();
+        await CreateAppendedMemoryStream(
+            log,
+            "after the rotation\n",
+            CreateEncryptionOptions(rotatedPublicKey, "rotated")
+        );
+        using var output = new MemoryStream();
+        using var reader = new LogReader(log, DecryptOptions);
+
+        DecryptionResult result = await reader.DecryptToStreamAsync(
+            output,
+            TestContext.Current.CancellationToken
+        );
+
+        result.Sessions.Select(s => s.SealStatus).ShouldBe([SealStatus.Sealed]);
+        result.FailedHeaders.ShouldBe(1);
+        result.AllSessionsSealed.ShouldBeFalse();
     }
 
     [Fact]

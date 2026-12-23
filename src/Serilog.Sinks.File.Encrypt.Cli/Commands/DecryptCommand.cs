@@ -75,13 +75,13 @@ public sealed class DecryptCommand(
 
         /// <summary>
         /// Treat any session that is not cryptographically verified as sealed as an error.
-        /// On its own, an unsealed (crashed or truncated) or v1-format session makes the
-        /// run exit with code 5 after reporting normally; combined with --strict it fails
-        /// the file immediately.
+        /// On its own, an unsealed (crashed or truncated) or v1-format session, or one whose
+        /// header cannot be decrypted, makes the run exit with code 5 after reporting normally;
+        /// combined with --strict it fails the file immediately.
         /// </summary>
         [CommandOption("--require-sealed")]
         [Description(
-            "Treat sessions without a verified end-of-log seal (crashed, truncated, or v1-format) as errors: exit code 5, or an immediate failure with --strict."
+            "Treat sessions without a verified end-of-log seal (crashed, truncated, undecryptable, or v1-format) as errors: exit code 5, or an immediate failure with --strict."
         )]
         [DefaultValue(false)]
         public bool RequireSealed { get; init; }
@@ -228,7 +228,7 @@ public sealed class DecryptCommand(
             if (settings.RequireSealed && !summary.AllSessionsSealed)
             {
                 writer.Warning(
-                    $"[yellow]⚠ --require-sealed: at least one session is not cryptographically verified as sealed.[/]"
+                    $"[yellow]⚠ --require-sealed: at least one session could not be decrypted or is not cryptographically verified as sealed.[/]"
                 );
             }
 
@@ -485,7 +485,10 @@ public sealed class DecryptCommand(
             // Strict, matching the library's RequireSealed semantics: a v1 session
             // (NotApplicable) cannot be verified and therefore counts as not sealed.
             // A run with zero successful files verified nothing, so it is never "all sealed".
-            reports.Any(r => r.Outcome == FileOutcome.Success)
+            // A session whose header failed has no entry in Sessions, only its file's
+            // FailedHeaders count, and a file that decrypted nothing can hold one too.
+            reports.All(r => r.FailedHeaders == 0)
+                && reports.Any(r => r.Outcome == FileOutcome.Success)
                 && reports
                     .Where(r => r.Outcome == FileOutcome.Success)
                     .All(r => r.Sessions.All(s => s.SealStatus == nameof(SealStatus.Sealed)))
@@ -575,10 +578,7 @@ public sealed class DecryptCommand(
             }
         }
 
-        if (
-            result.Sessions.Count > 0
-            && result.Sessions.All(s => s.SealStatus == SealStatus.Sealed)
-        )
+        if (result.AllSessionsSealed && result.Sessions.All(s => s.SealStatus == SealStatus.Sealed))
         {
             writer.Info(
                 $"  [green]✓ All {result.Sessions.Count} session(s) sealed and complete[/]"
