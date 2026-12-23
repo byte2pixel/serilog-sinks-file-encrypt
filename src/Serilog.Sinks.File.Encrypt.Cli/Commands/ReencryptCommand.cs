@@ -204,7 +204,7 @@ public sealed class ReencryptCommand(
                 // decrypt reports it from its own outer catch.
                 writer.Error($"[red]✗ {Markup.Escape(ex.Message)}[/]");
                 writer.Warning(
-                    "[yellow]Check that each --key file is a private key and that the passphrase is right.[/]"
+                    $"[yellow]Check that each --key file is a private key and that the passphrase is right.[/]"
                 );
                 return ExitCodes.RuntimeFailure;
             }
