@@ -17,7 +17,7 @@ namespace Example.Benchmarks.Encryption;
 public class SessionEstablishmentBenchmarks
 {
     private const string KeyId = "benchmark-key";
-    private static readonly byte[] FirstEvent = Encoding.UTF8.GetBytes(
+    private static readonly byte[] _firstEvent = Encoding.UTF8.GetBytes(
         "{\"Level\":\"Information\",\"Message\":\"Session started\"}\n"
     );
 
@@ -53,7 +53,7 @@ public class SessionEstablishmentBenchmarks
         using MemoryStream session = new();
         using (LogWriter writer = new(session, _publicKey, KeyId))
         {
-            writer.Write(FirstEvent);
+            writer.Write(_firstEvent);
         }
 
         _oneEventSession = session.ToArray();
@@ -65,7 +65,7 @@ public class SessionEstablishmentBenchmarks
     {
         using MemoryStream output = new();
         using LogWriter writer = new(output, _publicKey, KeyId);
-        writer.Write(FirstEvent);
+        writer.Write(_firstEvent);
     }
 
     /// <summary>Reads a one-event session: the header (which unwraps the session key), then the event and the seal.</summary>
