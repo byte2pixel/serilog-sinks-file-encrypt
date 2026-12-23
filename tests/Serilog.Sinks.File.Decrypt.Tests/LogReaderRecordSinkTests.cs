@@ -70,8 +70,6 @@ public sealed class LogReaderRecordSinkTests : EncryptionTestBase
         result.FailedHeaders.ShouldBe(1);
     }
 
-    // The captain's choice on the review of the re-encryption pull request: strict mode fails a
-    // header cut off by the end of the file instead of passing it as a clean end.
     [Fact]
     public async Task DecryptToSinkAsync_InThrowExceptionMode_FailsOnAHeaderCutOffByTheEndOfTheFile()
     {
