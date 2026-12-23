@@ -76,7 +76,10 @@ Check a machine with `openssl version` on Linux. On Windows, build 26100 or late
 with different public keys give one file holding an RSA v2 session and a v3 session.
 
 - [ ] **3.1** Back up `examples\Example.Console\public_key.xml` (untracked) to
-      `$SB\public_key.xml.bak`. Write `$SB\rsa\public_key.pem` over it with
+      `$SB\public_key.xml.bak`. The example appends to one log file per day, so first delete any
+      earlier one with
+      `Remove-Item examples\Example.Console\bin\Debug\net10.0\Logs\log*.txt -ErrorAction SilentlyContinue`.
+      Write `$SB\rsa\public_key.pem` over the key file with
       `Get-Content -Raw $SB\rsa\public_key.pem | Set-Content examples\Example.Console\public_key.xml`
       and run `dotnet run --project examples\Example.Console`. Do not use `Copy-Item`: it keeps the
       key file's older time, so the build does not embed the new key.
@@ -126,8 +129,8 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
       "2 key file(s) and 3 --id value(s)".
 - [ ] **4.5 Two RSA keys under one id:** `-k $SB\rsa\private_key.pem -k
       $SB\legacy-size\private_key.pem` with no `--id` → exit 2, "check the --id values".
-- [ ] **4.6 Each post-quantum key alone:** for `mlkem768` and `mlkem1024`, write a log with
-      that key as in 3.1 and decrypt it with the matching private key → the table shows the
+- [ ] **4.6 Each post-quantum key alone:** for `mlkem768` and `mlkem1024`, delete the day's log
+      as in 3.1, write a new one with that key and decrypt it with the matching private key → the table shows the
       key's algorithm. A different post-quantum key, with `--force` to get past the output just
       written → exit 4 (the header key check fails).
 - [ ] **4.7 Existing single-key lines:** `decrypt $SB\logs\mixed.log -k
@@ -173,8 +176,8 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
 - [ ] **6.4 Unsealed source:** copy `mixed.log` and cut its last 28 bytes (the seal) →
       `reencrypt` exits 0; the last session's source seal is `Unsealed` and it is written as
       `unsealed` (`--json` says `Unsealed` for both).
-- [ ] **6.5 Damaged source:** copy `mixed.log` and cut 40 bytes from the end (the seal and part
-      of the last frame) → exit 6, the damaged session is listed, no output file. Add
+- [ ] **6.5 Damaged source:** copy `mixed.log` to `$SB\logs\cut40.log` and cut 40 bytes from
+      the end (the seal and part of the last frame) → exit 6, the damaged session is listed, no output file. Add
       `--allow-damaged` → exit 0, that session written unsealed.
 - [ ] **6.6 Missing key:** pass only the RSA key, with `--force` because 6.1 wrote the output →
       exit 6, one failed header listed; add `--allow-damaged` → exit 0 and only the RSA session
