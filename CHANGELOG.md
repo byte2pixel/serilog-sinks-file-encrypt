@@ -43,13 +43,15 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 #### CLI: re-encrypt old logs under a new key ([#141](https://github.com/byte2pixel/serilog-sinks-file-encrypt/issues/141))
 
 - New `serilog-encrypt reencrypt <PATH> --key <old private key> --to <new public key>` rewrites a log session by session under the new key, for example RSA logs under a hybrid key. `--to-id` sets the new key id. The output goes beside the input as `*.reencrypted.*` (or `-o`); the input is never changed, an output naming the input is refused, and an existing output needs `--force`.
-- A new session is sealed only when its source session verified `Sealed`. `Unsealed` and v1 sessions are written unsealed. A file with a `SealCountMismatch`, `SealInvalid` or undecryptable session is not written unless `--allow-damaged` is given, which writes such sessions unsealed. `--json` reports every session's source seal status and how it was written.
+- `--to` takes a public key only. A private key file is refused with exit code `2`, naming its key type where the file shows it.
+- A new session is sealed only when its source session verified `Sealed`. `Unsealed` and v1 sessions are written unsealed. A file with a `SealCountMismatch`, `SealInvalid` or undecryptable session is not written unless `--allow-damaged` is given, which writes such sessions unsealed. `--json` reports every session's source seal status and how it was written. Where a frame or seal did not decrypt, the report gives its byte position in the source file (`failedAtPosition`), as it does for a session header.
 - New exit code `6`: a file held damaged sessions or undecryptable bytes and was not written.
 - Re-encryption cannot protect copies of old logs that were already taken; the [post-quantum guide](docs/post-quantum.md) says so and covers the switch.
 
 ### Fixed
 
 - The reader finds the next session header however far past unreadable data it is. Before, it searched only the first 8 KiB, so one damaged session, or a session under a key you did not pass, could hide every session after it: `decrypt` reported fewer messages or none, sometimes with exit code `0`. Every release since 3.0.0 had this defect; decrypt such logs again with 7.0.0.
+- `LocalKeyProvider` disposes the private keys it had already loaded when a later key fails to load.
 - A session header cut off by the end of the file is no longer taken for a clean end of the file. With `ErrorHandlingMode.Skip` it counts in `FailedHeaders`: `serilog-encrypt decrypt` warns about it, and `reencrypt` refuses the file as damaged unless `--allow-damaged` is given. With `ErrorHandlingMode.ThrowException` the reader throws a `CryptographicException`, so `decrypt --strict` exits `1`.
 - CLI: a `decrypt` glob such as `logs/*` now also skips names ending in `.decrypted`, the output of an input with no extension (`app` → `app.decrypted`). A second run over the same glob tried to decrypt that plaintext and exited `4` (nothing decrypted). A `reencrypt` glob skips these names too.
 

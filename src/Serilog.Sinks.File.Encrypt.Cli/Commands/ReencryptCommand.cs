@@ -288,6 +288,22 @@ public sealed class ReencryptCommand(
         );
         writer.Info($"[blue]Re-encrypting under public key:[/] {settings.ToKeyFile!}");
 
+        // EncryptionKey reads the public half of an unencrypted private key, which would hide that
+        // the wrong file was named.
+        if (PrivateKeyText.IsPrivate(keyText))
+        {
+            string algorithm = PrivateKeyText.AlgorithmName(keyText) is { } name
+                ? $" ({name})"
+                : string.Empty;
+            writer.Error(
+                $"[red]✗ '{settings.ToKeyFile!}' is a private key{algorithm}, not a public key.[/]"
+            );
+            writer.Warning(
+                $"[yellow]--to takes the new public key file, such as public_key.pem.[/]"
+            );
+            return (null, ExitCodes.UsageError);
+        }
+
         EncryptionKey key;
         try
         {
@@ -470,7 +486,8 @@ public sealed class ReencryptCommand(
                 s.Session.DecryptedMessages,
                 s.Session.FailedMessages,
                 s.Damaged,
-                s.Action
+                s.Action,
+                s.FailedAt
             )),
         ];
         List<FailedHeaderReport> failedHeaders =
@@ -564,6 +581,16 @@ public sealed class ReencryptCommand(
             }
 
             writer.Info(table);
+        }
+
+        foreach (ReencryptSessionReport session in report.Sessions)
+        {
+            if (session.FailedAtPosition is { } position)
+            {
+                writer.Warning(
+                    $"  [yellow]⚠ Session {session.Index} could not be decrypted from byte {position} on.[/]"
+                );
+            }
         }
 
         foreach (FailedHeaderReport header in report.FailedHeaders)

@@ -22,5 +22,8 @@ internal sealed class NullRecordSink : IDecryptedRecordSink
     public void EndSession(SessionResult session) { }
 
     /// <inheritdoc />
+    public void RecordFailed(long position) { }
+
+    /// <inheritdoc />
     public void HeaderFailed(long position, string reason) { }
 }

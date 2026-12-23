@@ -189,6 +189,7 @@ public sealed class LogReader : IDisposable
 
     private async Task ProcessMessagesAsync(CancellationToken cancellationToken)
     {
+        long recordPosition = _input.Position;
         try
         {
             // Process messages from _input, decrypt using keys from _rsaKeyCache, and write to _output
@@ -284,6 +285,7 @@ public sealed class LogReader : IDisposable
             _resyncAttempts++;
             _failedMessages++;
             _context.FailedMessages++;
+            _sink.RecordFailed(recordPosition);
             FinalizeSession();
             ReplaceContext(DecryptionContext.Empty);
             _state = ReaderState.ReadingHeader;

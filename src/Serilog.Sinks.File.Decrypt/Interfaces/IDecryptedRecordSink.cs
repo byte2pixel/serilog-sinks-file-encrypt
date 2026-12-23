@@ -27,6 +27,14 @@ internal interface IDecryptedRecordSink
     void EndSession(SessionResult session);
 
     /// <summary>
+    /// Receives a record of the current session, a frame or its seal, that did not decrypt. The reader
+    /// abandons the session there, so <see cref="EndSession"/> follows. Only called in
+    /// <see cref="ErrorHandlingMode.Skip"/>.
+    /// </summary>
+    /// <param name="position">The stream offset of the record's first byte.</param>
+    void RecordFailed(long position);
+
+    /// <summary>
     /// Receives a session header that started with the magic bytes but could not be decrypted;
     /// the reader skips to the next header. Only called in <see cref="ErrorHandlingMode.Skip"/>.
     /// </summary>

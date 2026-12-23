@@ -24,5 +24,8 @@ internal sealed class StreamRecordSink(Stream output) : IDecryptedRecordSink
     public void EndSession(SessionResult session) { }
 
     /// <inheritdoc />
+    public void RecordFailed(long position) { }
+
+    /// <inheritdoc />
     public void HeaderFailed(long position, string reason) { }
 }
