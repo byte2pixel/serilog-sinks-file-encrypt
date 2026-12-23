@@ -21,7 +21,8 @@ public class GenerateCommandTests : CommandTestBase
 
     private GenerateCommand GetSut(
         IFileSystem? fileSystem = null,
-        IKeyFileWriter? keyFileWriter = null
+        IKeyFileWriter? keyFileWriter = null,
+        IAlgorithmSupport? algorithmSupport = null
     )
     {
         IFileSystem fs = fileSystem ?? FileSystem;
@@ -29,14 +30,15 @@ public class GenerateCommandTests : CommandTestBase
             Writer,
             fs,
             _passphraseResolver,
-            keyFileWriter ?? new KeyFileWriter(fs, Writer)
+            keyFileWriter ?? new KeyFileWriter(fs, Writer),
+            algorithmSupport ?? new AlgorithmSupport()
         );
     }
 
     [Fact]
-    public void Execute_WithDefaultSettings_GeneratesEncryptedPemKeyPair()
+    public void Execute_WithKeySizeOnly_GeneratesEncryptedRsaPemKeyPair()
     {
-        // Arrange — 6.0.0 defaults: Pem format, passphrase-encrypted private key
+        // Arrange — --key-size without --algorithm keeps meaning RSA, as before --algorithm existed
         GenerateCommand command = GetSut();
         string outputPath = Path.Join("test-keys");
         GenerateCommand.Settings settings = new() { OutputPath = outputPath, KeySize = 2048 };
@@ -81,7 +83,7 @@ public class GenerateCommandTests : CommandTestBase
             .Resolve(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<bool>())
             .ReturnsNull();
         GenerateCommand command = GetSut();
-        GenerateCommand.Settings settings = new() { OutputPath = "keys" };
+        GenerateCommand.Settings settings = new() { OutputPath = "keys", Algorithm = "rsa" };
 
         // Act
         int result = command.Execute(
@@ -112,6 +114,7 @@ public class GenerateCommandTests : CommandTestBase
         GenerateCommand.Settings settings = new()
         {
             OutputPath = "keys",
+            Algorithm = "rsa",
             PassphraseEnv = "MISSING",
         };
 
@@ -193,7 +196,7 @@ public class GenerateCommandTests : CommandTestBase
         const string ExistingKey = "irreplaceable key material";
         FileSystem.AddFile(privateKeyPath, new MockFileData(ExistingKey));
         GenerateCommand command = GetSut();
-        GenerateCommand.Settings settings = new() { OutputPath = outputPath };
+        GenerateCommand.Settings settings = new() { OutputPath = outputPath, Algorithm = "rsa" };
 
         // Act
         int result = command.Execute(
@@ -207,7 +210,7 @@ public class GenerateCommandTests : CommandTestBase
         FileSystem.File.ReadAllText(privateKeyPath).ShouldBe(ExistingKey);
         TestConsole.Output.ShouldContain("key file(s) already exist");
         TestConsole.Output.ShouldContain("--force");
-        TestConsole.Output.ShouldNotContain("Successfully generated RSA key pair!");
+        TestConsole.Output.ShouldNotContain("Successfully generated");
     }
 
     [Fact]
@@ -218,7 +221,12 @@ public class GenerateCommandTests : CommandTestBase
         string privateKeyPath = Path.Join(outputPath, "private_key.pem");
         FileSystem.AddFile(privateKeyPath, new MockFileData("old key"));
         GenerateCommand command = GetSut();
-        GenerateCommand.Settings settings = new() { OutputPath = outputPath, Force = true };
+        GenerateCommand.Settings settings = new()
+        {
+            OutputPath = outputPath,
+            Algorithm = "rsa",
+            Force = true,
+        };
 
         // Act
         int result = command.Execute(
@@ -433,4 +441,236 @@ public class GenerateCommandTests : CommandTestBase
         TestConsole.Output.ShouldContain("Created directory:");
         TestConsole.Output.ShouldContain(outputPath);
     }
+
+    // Post-quantum key generation. Source: issue #141 CLI support: generate --algorithm rsa |
+    // ml-kem-768 | ml-kem-1024 | ml-kem-768-p256; PQC keys are PEM only, passphrase-encrypted by
+    // default; the default is the recommended hybrid suite.
+
+    [Theory]
+    [InlineData("ml-kem-768", KeyAlgorithm.MLKem768, 1, "ML-KEM-768")]
+    [InlineData("ml-kem-1024", KeyAlgorithm.MLKem1024, 1, "ML-KEM-1024")]
+    [InlineData(
+        "ml-kem-768-p256",
+        KeyAlgorithm.MLKem768WithECDiffieHellmanP256,
+        2,
+        "hybrid ML-KEM-768 + P-256"
+    )]
+    public void Execute_PqcAlgorithm_WritesEncryptedPemKeyPairOfThatAlgorithm(
+        string name,
+        KeyAlgorithm expected,
+        int blocks,
+        string displayName
+    )
+    {
+        Pqc.RequireOrSkip(expected);
+        GenerateCommand command = GetSut();
+        GenerateCommand.Settings settings = new() { OutputPath = "keys", Algorithm = name };
+
+        int result = command.Execute(
+            new CommandContext(Arguments, Remaining, "generate", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        string privateKey = FileSystem.File.ReadAllText(Path.Join("keys", "private_key.pem"));
+        string publicKey = FileSystem.File.ReadAllText(Path.Join("keys", "public_key.pem"));
+        CountOf(privateKey, "-----BEGIN ENCRYPTED PRIVATE KEY-----").ShouldBe(blocks);
+        CountOf(publicKey, "-----BEGIN PUBLIC KEY-----").ShouldBe(blocks);
+        publicKey.ShouldNotContain("PRIVATE");
+        FileSystem.File.Exists(Path.Join("keys", "private_key.xml")).ShouldBeFalse();
+        EncryptionKey.FromPem(publicKey).Algorithm.ShouldBe(expected);
+        Should.NotThrow(() =>
+        {
+            using Decrypt.LocalKeyProvider provider = new("", privateKey, TestPassphrase);
+        });
+        TestConsole.Output.ShouldContain($"Successfully generated {displayName} key pair!");
+        TestConsole.Output.ShouldContain("passphrase-encrypted");
+    }
+
+    [Fact]
+    public void Execute_NoAlgorithmOrRsaOption_GeneratesHybridKey()
+    {
+        // The captain's plan answer: with no --algorithm, generate the recommended hybrid suite.
+        Pqc.RequireOrSkip(KeyAlgorithm.MLKem768WithECDiffieHellmanP256);
+        GenerateCommand command = GetSut();
+        GenerateCommand.Settings settings = new() { OutputPath = "keys" };
+
+        int result = command.Execute(
+            new CommandContext(Arguments, Remaining, "generate", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        string publicKey = FileSystem.File.ReadAllText(Path.Join("keys", "public_key.pem"));
+        EncryptionKey
+            .FromPem(publicKey)
+            .Algorithm.ShouldBe(KeyAlgorithm.MLKem768WithECDiffieHellmanP256);
+    }
+
+    [Fact]
+    public void Execute_PqcAlgorithm_WritesPrivateKeyThroughOwnerOnlyWriter()
+    {
+        Pqc.RequireOrSkip(KeyAlgorithm.MLKem768);
+        IKeyFileWriter keyFileWriter = Substitute.For<IKeyFileWriter>();
+        GenerateCommand command = GetSut(keyFileWriter: keyFileWriter);
+        GenerateCommand.Settings settings = new() { OutputPath = "keys", Algorithm = "ml-kem-768" };
+
+        int result = command.Execute(
+            new CommandContext(Arguments, Remaining, "generate", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        keyFileWriter
+            .Received(1)
+            .WritePrivateKey(
+                Path.Join("keys", "private_key.pem"),
+                Arg.Is<string>(key => key.Contains("ENCRYPTED PRIVATE KEY"))
+            );
+        keyFileWriter
+            .Received(1)
+            .WritePublicKey(
+                Path.Join("keys", "public_key.pem"),
+                Arg.Is<string>(key => !key.Contains("PRIVATE"))
+            );
+    }
+
+    [Theory]
+    [InlineData("ml-kem-768")]
+    [InlineData("ml-kem-1024")]
+    [InlineData("ml-kem-768-p256")]
+    public void Execute_PqcOnPlatformWithoutMLKem_ExitsRuntimeFailureNamingRequirement(string name)
+    {
+        IAlgorithmSupport noMLKem = Substitute.For<IAlgorithmSupport>();
+        noMLKem.IsSupported(KeyAlgorithm.Rsa).Returns(true);
+        GenerateCommand command = GetSut(algorithmSupport: noMLKem);
+        GenerateCommand.Settings settings = new() { OutputPath = "keys", Algorithm = name };
+
+        int result = command.Execute(
+            new CommandContext(Arguments, Remaining, "generate", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.RuntimeFailure);
+        string output = System.Text.RegularExpressions.Regex.Replace(
+            TestConsole.Output,
+            @"\s+",
+            " "
+        );
+        output.ShouldContain("not supported on this platform");
+        output.ShouldContain("OpenSSL 3.5");
+        output.ShouldContain("Windows 11 24H2");
+        output.ShouldContain("Windows Server 2025");
+        output.ShouldContain("macOS");
+        output.ShouldContain("--algorithm rsa");
+        FileSystem.AllFiles.ShouldBeEmpty();
+        _passphraseResolver
+            .DidNotReceive()
+            .Resolve(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<bool>());
+    }
+
+    [Fact]
+    public void Execute_RsaOnPlatformWithoutMLKem_StillGenerates()
+    {
+        IAlgorithmSupport noMLKem = Substitute.For<IAlgorithmSupport>();
+        noMLKem.IsSupported(KeyAlgorithm.Rsa).Returns(true);
+        GenerateCommand command = GetSut(algorithmSupport: noMLKem);
+        GenerateCommand.Settings settings = new()
+        {
+            OutputPath = "keys",
+            Algorithm = "rsa",
+            Plaintext = true,
+        };
+
+        int result = command.Execute(
+            new CommandContext(Arguments, Remaining, "generate", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        FileSystem
+            .File.ReadAllText(Path.Join("keys", "private_key.pem"))
+            .ShouldContain("-----BEGIN RSA PRIVATE KEY-----");
+    }
+
+    [Theory]
+    [InlineData("ml-kem-768")]
+    [InlineData("ml-kem-768-p256")]
+    public void Settings_KeySizeWithPqcAlgorithm_FailsValidation(string name)
+    {
+        GenerateCommand.Settings settings = new()
+        {
+            OutputPath = "keys",
+            Algorithm = name,
+            KeySize = 4096,
+        };
+
+        ValidationResult result = settings.Validate();
+
+        result.Successful.ShouldBeFalse();
+        result.Message.ShouldNotBeNull();
+        result.Message.ShouldContain("--key-size applies to RSA keys only");
+    }
+
+    [Fact]
+    public void Settings_XmlWithPqcAlgorithm_FailsValidation()
+    {
+        GenerateCommand.Settings settings = new()
+        {
+            OutputPath = "keys",
+            Algorithm = "ml-kem-1024",
+            Format = KeyFormat.Xml,
+            Plaintext = true,
+        };
+
+        ValidationResult result = settings.Validate();
+
+        result.Successful.ShouldBeFalse();
+        result.Message.ShouldNotBeNull();
+        result.Message.ShouldContain("PEM only");
+    }
+
+    [Fact]
+    public void Settings_UnknownAlgorithm_FailsValidationListingTheNames()
+    {
+        GenerateCommand.Settings settings = new() { OutputPath = "keys", Algorithm = "ml-kem-512" };
+
+        ValidationResult result = settings.Validate();
+
+        result.Successful.ShouldBeFalse();
+        result.Message.ShouldNotBeNull();
+        result.Message.ShouldContain("rsa, ml-kem-768, ml-kem-1024, ml-kem-768-p256");
+    }
+
+    [Fact]
+    public void Execute_XmlFormatWithoutAlgorithm_StillGeneratesRsaXml()
+    {
+        // An existing command line (generate -f Xml --plaintext) keeps writing a legacy RSA Xml key.
+        GenerateCommand command = GetSut();
+        GenerateCommand.Settings settings = new()
+        {
+            OutputPath = "keys",
+            Format = KeyFormat.Xml,
+            Plaintext = true,
+        };
+
+        int result = command.Execute(
+            new CommandContext(Arguments, Remaining, "generate", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        FileSystem
+            .File.ReadAllText(Path.Join("keys", "private_key.xml"))
+            .ShouldStartWith("<RSAKeyValue>");
+    }
+
+    private static int CountOf(string text, string marker) =>
+        text.Split(marker, StringSplitOptions.None).Length - 1;
 }

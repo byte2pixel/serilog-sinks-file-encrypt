@@ -30,6 +30,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IPassphraseResolver, PassphraseResolver>();
         services.TryAddSingleton<IKeyFileWriter, KeyFileWriter>();
         services.TryAddSingleton<IDecryptReporter, DecryptReporter>();
+        services.TryAddSingleton<IAlgorithmSupport, AlgorithmSupport>();
         return services;
     }
 }

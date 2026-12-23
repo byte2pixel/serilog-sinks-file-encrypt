@@ -66,9 +66,11 @@ dotnet tool install --global Serilog.Sinks.File.Encrypt.Cli
 
 ## Quick Start
 
-### 1. Generate RSA Key Pair
+### 1. Generate a Key Pair
 
-Generate an RSA key pair using the CLI tool:
+Generate a key pair using the CLI tool. With no `--algorithm` it writes a hybrid ML-KEM-768 + P-256
+key, which needs Linux with OpenSSL 3.5 or later, Windows 11 24H2 or Windows Server 2025; pass
+`--algorithm rsa` for an RSA key on any platform:
 
 ```bash
 serilog-encrypt generate --output ./keys
@@ -89,7 +91,7 @@ XML keys. **There is no recovery if the passphrase is lost.**
 using Serilog;
 using Serilog.Sinks.File.Encrypt;
 
-// Load your public key (XML and PEM formats are both supported)
+// Load your public key (RSA in XML or PEM, ML-KEM or hybrid in PEM; the type is detected)
 string publicKey = File.ReadAllText("./keys/public_key.pem");
 
 // Configure Serilog with encryption.

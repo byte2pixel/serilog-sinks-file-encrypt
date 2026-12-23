@@ -6,7 +6,13 @@
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Serilog.Sinks.File.Encrypt.Cli.svg)](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt.Cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/LICENSE.md)
 
-A command-line tool for managing RSA key pairs and decrypting log files created by the [Serilog.Sinks.File.Encrypt](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt#readme-body-tab) package.
+A command-line tool for generating key pairs (post-quantum hybrid, ML-KEM or RSA) and decrypting log files created by the [Serilog.Sinks.File.Encrypt](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt#readme-body-tab) package.
+
+> [!WARNING]
+> **v7.0.0 Changes**
+> - `generate` writes a **hybrid ML-KEM-768 + P-256** key pair when no algorithm is named. Pass `--algorithm rsa` for an RSA key; a command line that already passes `--key-size` or `--format` keeps generating RSA keys.
+> - Post-quantum keys need a platform with ML-KEM: Linux with OpenSSL 3.5 or later, Windows 11 24H2 or Windows Server 2025. .NET 10 has no ML-KEM on macOS. Logs written with these keys use format v3, which only v7.0.0 and later can read.
+> - `decrypt` accepts `-k` and `--id` more than once, so one run decrypts a log written under several keys.
 
 > [!WARNING]
 > **v6.0.0 Breaking Changes**
@@ -35,18 +41,27 @@ dotnet tool install --global Serilog.Sinks.File.Encrypt.Cli
 
 ## Usage
 
-### Generate RSA Key Pair
+### Generate a Key Pair
 
-Generate a new RSA public/private key pair for encrypting log files:
+Generate a new public/private key pair for encrypting log files:
 
 ```bash
+# Hybrid ML-KEM-768 + P-256 (the default and the recommended key for new logs)
 serilog-encrypt generate --output ./keys
+
+# Pure ML-KEM, where a policy asks for ML-KEM alone
+serilog-encrypt generate --output ./keys --algorithm ml-kem-768
+serilog-encrypt generate --output ./keys --algorithm ml-kem-1024
+
+# RSA (3072-bit unless --key-size says otherwise); logs stay readable by 6.x
+serilog-encrypt generate --output ./keys --algorithm rsa
 ```
 
 **Options:**
 - `-o|--output <OUTPUT>` (required): The directory where the key files will be saved
-- `--key-size <KEY_SIZE>` (optional): The size of the RSA key in bits (default: 3072)
-- `-f|--format <FORMAT>` (optional): The encoding format (Pem or Xml) for the RSA keys (default: Pem). Xml is legacy — it has no encrypted representation and requires `--plaintext`.
+- `--algorithm <ALGORITHM>` (optional): `ml-kem-768-p256` (hybrid, recommended), `ml-kem-768`, `ml-kem-1024` or `rsa`. Default: `ml-kem-768-p256`, or `rsa` when `--key-size` or `--format` is given, so command lines written for 6.x keep generating RSA keys.
+- `--key-size <KEY_SIZE>` (optional, RSA only): The size of the RSA key in bits (default: 3072). With a post-quantum algorithm it is a usage error (exit 2): those keys have a fixed size.
+- `-f|--format <FORMAT>` (optional): The encoding format (Pem or Xml) for RSA keys (default: Pem). Xml is legacy and RSA only — it has no encrypted representation and requires `--plaintext`. Post-quantum keys are always PEM.
 - `--passphrase-env <NAME>`: Read the private-key passphrase from the named environment variable
 - `--passphrase-file <PATH>`: Read the private-key passphrase from the first line of the given file
 - `--plaintext`: Write the private key unencrypted (required for Xml format)
@@ -57,6 +72,10 @@ serilog-encrypt generate --output ./keys
 This creates two files:
 - `private_key.pem`: The private key used for decryption (keep secure)
 - `public_key.pem`: The public key used for encryption
+
+ML-KEM keys are a standard SubjectPublicKeyInfo public key and a PKCS#8 private key in seed form. A hybrid key file holds two PEM blocks, the ML-KEM-768 key first and the P-256 key second, so standard tools can read either half. `EncryptHooks` and `decrypt` recognize every key type from the file itself.
+
+**Platform support:** RSA works everywhere. ML-KEM and hybrid keys need Linux with OpenSSL 3.5 or later (for example Ubuntu 26.04), Windows 11 24H2 or Windows Server 2025; .NET 10 has no ML-KEM on macOS. Elsewhere, `generate` with a post-quantum algorithm (including the default) exits `1`, names these requirements and writes nothing; pass `--algorithm rsa` there.
 
 **Passphrase protection (v6.0.0+):** by default the private key is written as a
 passphrase-encrypted PKCS#8 PEM (`ENCRYPTED PRIVATE KEY`, PBKDF2-SHA256 with 600,000
@@ -73,7 +92,7 @@ Windows. If the restriction fails, a warning is printed and generation still suc
 
 ### Decrypt Log Files
 
-Decrypt encrypted log files using your RSA private key:
+Decrypt encrypted log files using your private key (RSA, ML-KEM or hybrid; the type is read from the key file):
 
 ```bash
 # Decrypt a single file (uses ./private_key.pem by default; output: app.decrypted.log)
@@ -93,20 +112,23 @@ serilog-encrypt decrypt "logs/*.log" -k private_key.pem --id my-app-key-2026
 
 # Decrypt to a specific output directory
 serilog-encrypt decrypt "logs/*.log" -k private_key.pem -o ./decrypted
+
+# Decrypt a log written under an RSA key (key id A) and then a post-quantum key (key id B)
+serilog-encrypt decrypt app.log -k rsa_private_key.pem --id A -k pq_private_key.pem --id B
 ```
 
 **Arguments:**
 - `<PATH>`: Path to an encrypted log file, or a glob pattern (e.g., `*.log`, `logs/*.txt`). Directories are not accepted directly — append a pattern such as `logs/*.log`.
 
 **Options:**
-- `-k|--key <KEY>`: Path to the RSA private key file (default: `private_key.pem`). Passphrase-encrypted PKCS#8 PEM keys and legacy plaintext XML keys are both supported.
-- `--passphrase-env <NAME>` / `--passphrase-file <PATH>`: Passphrase source for an encrypted private key; `SERILOG_ENCRYPT_PASSPHRASE` is checked as a fallback, then an interactive hidden prompt. Only consulted when the key file is actually encrypted.
-- `--id <KEY_ID>`: The key ID that was supplied to `EncryptHooks` during encryption (default: `""` — matches files encrypted without a key ID)
+- `-k|--key <KEY>`: Path to a private key file (default: `private_key.pem`): RSA in PEM or legacy XML, ML-KEM or hybrid in PEM. Passphrase-encrypted PKCS#8 PEM keys are supported. Repeat `-k` to load several keys in one run.
+- `--passphrase-env <NAME>` / `--passphrase-file <PATH>`: Passphrase source for an encrypted private key; `SERILOG_ENCRYPT_PASSPHRASE` is checked as a fallback, then an interactive hidden prompt. Only consulted when a key file is actually encrypted. One passphrase serves every encrypted key in the run.
+- `--id <KEY_ID>`: The key ID that was supplied to `EncryptHooks` during encryption (default: `""` — matches files encrypted without a key ID). With several keys, give one `--id` to use it for every key, or one `--id` per `-k` in the same order; any other count is a usage error (exit 2). One key ID can hold one RSA key and one post-quantum key, so a key rotated from RSA to ML-KEM may keep its ID.
 - `-o|--output <OUTPUT>`: Output directory or file path (default: adds `.decrypted` to original filename)
 - `-f|--force`: Overwrite existing output files. Without it, a file whose output already exists is refused (skipped) and the run exits with code 2.
 - `-s|--strict`: Fail immediately on first decryption error (default: continues processing all files)
 - `--require-sealed`: Treat sessions without a verified end-of-log seal (crashed, truncated, or v1-format) as errors: the run exits with code 5, or fails the file immediately when combined with `--strict`.
-- `--json`: Write a machine-readable JSON report to stdout (`schemaVersion: 1` — per-file outcomes, per-session seal status, run summary, exit code); all human-facing text goes to stderr so stdout stays parseable.
+- `--json`: Write a machine-readable JSON report to stdout (`schemaVersion: 1` — per-file outcomes, per-session seal status and key algorithm, run summary, exit code); all human-facing text goes to stderr so stdout stays parseable. Each session's `keyAlgorithm` (v7.0.0+) uses the `--algorithm` names: `rsa`, `ml-kem-768`, `ml-kem-1024` or `ml-kem-768-p256`.
 - `--audit-log <PATH>`: Write detailed audit information to a rolling log file (max 10 MB, 7 retained files). If omitted, a randomly-named file is created in the temp directory.
 - `-q|--quiet`: Suppress informational output (warnings and errors are still shown)
 - `-v|--verbose`: Show additional diagnostic detail (per-file session/message/resync counts)
@@ -132,6 +154,8 @@ When several conditions apply across a multi-file run, the highest-priority code
 - Per-session **seal verification** (v6.0.0+ logs): reports whether each session was cleanly closed and complete, warns on unsealed (crashed or truncated) sessions, and flags detected truncation or tampering
 - Batch processing with glob patterns
 - Automatically skips files with `.decrypted.` in the name to prevent re-decryption
+- Per-session key algorithm in the session table and `--json` report
+- A v3 (post-quantum) session on a platform without ML-KEM is reported by name with the platform requirement; the file's other sessions still decrypt
 
 ## Examples
 
@@ -183,7 +207,7 @@ serilog-encrypt decrypt "logs/*.log" -k ./keys/private_key.pem -o ./decrypted-lo
 ### Key Rotation
 
 When your application uses different keys for different time periods, decrypt each batch with the
-corresponding key and `--id`:
+corresponding key and `--id`, or pass every key in one run:
 
 ```bash
 # Files encrypted with the 2025 key
@@ -191,10 +215,13 @@ serilog-encrypt decrypt "logs/2025/*.log" -k ./keys/private_key_2025.pem --id my
 
 # Files encrypted with the 2026 key
 serilog-encrypt decrypt "logs/2026/*.log" -k ./keys/private_key_2026.pem --id my-app-key-2026
+
+# Every file in one folder, whichever of the two keys wrote it (a file may hold sessions of both)
+serilog-encrypt decrypt "logs/*.log" -k ./keys/private_key_2025.pem --id my-app-key-2025 -k ./keys/private_key_2026.pem --id my-app-key-2026
 ```
 
 > [!NOTE]
-> The CLI supports one key per invocation. To decrypt a mixed directory containing files from multiple key rotations, use the `IKeyProvider` API from [`Serilog.Sinks.File.Decrypt`](https://www.nuget.org/packages/Serilog.Sinks.File.Decrypt#readme-body-tab) to implement custom logic for selecting the correct key and decrypting the AES session. There is a `LocalKeyProvider` implementation included.
+> For key management beyond local key files, implement `IKeyProvider` (RSA) and `IKemKeyProvider` (ML-KEM and hybrid) from [`Serilog.Sinks.File.Decrypt`](https://www.nuget.org/packages/Serilog.Sinks.File.Decrypt#readme-body-tab); the included `LocalKeyProvider` implements both.
 
 ### Error Handling
 

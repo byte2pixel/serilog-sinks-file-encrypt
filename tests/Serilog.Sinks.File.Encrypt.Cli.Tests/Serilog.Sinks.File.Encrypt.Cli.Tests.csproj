@@ -27,5 +27,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Serilog.Sinks.File.Encrypt.Cli\Serilog.Sinks.File.Encrypt.Cli.csproj" />
+    <ProjectReference Include="..\Serilog.Sinks.File.Tests.Shared\Serilog.Sinks.File.Tests.Shared.csproj" />
   </ItemGroup>
 </Project>

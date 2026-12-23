@@ -62,9 +62,9 @@ When using Serilog.Sinks.File.Encrypt in production, follow these security best 
 
 #### Key Generation
 
-- **Use 3072-bit RSA keys or larger**: 2048-bit is the enforced minimum (smaller keys are rejected). The `serilog-encrypt generate` CLI defaults to 3072-bit; the `CryptographicUtils.GenerateRsaKeyPair` API defaults to 2048-bit, so pass a larger `keySize` explicitly when calling it. Consider 4096-bit for enhanced security at a performance cost:
+- **Use 3072-bit RSA keys or larger**: 2048-bit is the enforced minimum (smaller keys are rejected). `serilog-encrypt generate --algorithm rsa` writes 3072-bit keys (with no `--algorithm` the CLI writes a hybrid ML-KEM-768 + P-256 key); the `CryptographicUtils.GenerateRsaKeyPair` API defaults to 2048-bit, so pass a larger `keySize` explicitly when calling it. Consider 4096-bit for enhanced security at a performance cost:
   ```bash
-  serilog-encrypt generate --output ./keys --key-size 4096
+  serilog-encrypt generate --output ./keys --algorithm rsa --key-size 4096
   ```
 
 - **Generate unique keys per environment**: Don't reuse the same keys across dev/staging/production

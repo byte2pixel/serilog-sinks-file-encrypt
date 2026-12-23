@@ -23,12 +23,15 @@ public enum FileOutcome
 
 /// <summary>
 /// Per-session detail for the decrypt report, mirroring
-/// <c>Serilog.Sinks.File.Decrypt.Models.SessionResult</c>.
+/// <c>Serilog.Sinks.File.Decrypt.Models.SessionResult</c>. <paramref name="KeyAlgorithm"/> is the
+/// algorithm that protected the session key, named as <c>generate --algorithm</c> names it
+/// (see <see cref="KeyAlgorithmNames"/>).
 /// </summary>
 public sealed record SessionReport(
     int Index,
     int FormatVersion,
     string KeyId,
+    string KeyAlgorithm,
     string SealStatus,
     ulong? DeclaredFrameCount,
     int DecryptedMessages,

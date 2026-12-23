@@ -19,6 +19,7 @@ public sealed class DecryptReporter(IConsoleWriter writer) : IDecryptReporter
             .AddColumn("Session")
             .AddColumn("Version")
             .AddColumn("KeyId")
+            .AddColumn("Algorithm")
             .AddColumn("Messages")
             .AddColumn("Failed")
             .AddColumn("Seal");
@@ -29,6 +30,7 @@ public sealed class DecryptReporter(IConsoleWriter writer) : IDecryptReporter
                 session.Index.ToString(),
                 $"v{session.FormatVersion}",
                 Markup.Escape(session.KeyId),
+                session.KeyAlgorithm,
                 session.DecryptedMessages.ToString(),
                 session.FailedMessages.ToString(),
                 FormatSeal(session)

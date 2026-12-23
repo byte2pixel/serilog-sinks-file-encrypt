@@ -60,10 +60,10 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = "appLogWithKeyId.log",
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = decryptedFilePath,
             AuditLogPath = auditLogPath,
-            KeyId = "key-id-123",
+            KeyIds = ["key-id-123"],
         };
 
         // Act
@@ -100,7 +100,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = decryptedFilePath,
             AuditLogPath = auditLogPath,
         };
@@ -141,7 +141,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = emptyDir,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = Path.Join(emptyDir, "output.log"),
         };
 
@@ -171,7 +171,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             Force = true,
         };
 
@@ -205,7 +205,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
         };
 
         // Act
@@ -239,7 +239,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = Path.Join("logs", "*.log"),
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
         };
 
         // Act
@@ -265,7 +265,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = outputFile,
         };
 
@@ -324,7 +324,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = Path.Join("logs", "*.log"),
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
         };
 
         // Act
@@ -354,7 +354,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand command = GetSut();
         DecryptCommand.Settings settings = new()
         {
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             InputPath = EncryptedFile,
             OutputPath = decryptedFilePath,
             Strict = true,
@@ -383,9 +383,9 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = @"c:\my.log",
-            KeyFile = @"c:\my.key",
+            KeyFiles = [@"c:\my.key"],
         };
-        FileSystemSub.File.Exists(settings.KeyFile).Returns(true);
+        FileSystemSub.File.Exists(settings.KeyFiles[0]).Returns(true);
         FileSystemSub
             .File.ReadAllTextAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new UnauthorizedAccessException("Simulated Auth error"));
@@ -412,7 +412,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = decryptedFilePath,
         };
 
@@ -443,7 +443,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = unsealedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = Path.Join("logs", "decrypted.log"),
         };
 
@@ -479,7 +479,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = unsealedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = Path.Join("logs", "decrypted.log"),
             RequireSealed = true,
         };
@@ -513,7 +513,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = unsealedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = Path.Join("logs", "decrypted.log"),
             RequireSealed = true,
             Strict = true,
@@ -541,7 +541,7 @@ public class DecryptCommandTests : CommandTestBase
     {
         // Arrange
         DecryptCommand command = GetSut();
-        DecryptCommand.Settings settings = new() { InputPath = "", KeyFile = _privateKeyPath };
+        DecryptCommand.Settings settings = new() { InputPath = "", KeyFiles = [_privateKeyPath] };
 
         // Act
         ValidationResult result = command.Validate(
@@ -562,7 +562,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = Path.Join("keys", "nonexistent_key.xml"),
+            KeyFiles = [Path.Join("keys", "nonexistent_key.xml")],
         };
 
         // Act
@@ -585,7 +585,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = _logsDir,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
         };
 
         // Act
@@ -611,7 +611,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = Path.Join("logs", "nonexistent_dir"),
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
         };
 
         // Act
@@ -634,7 +634,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
         };
 
         // Act
@@ -664,7 +664,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = "foreign.log",
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = decryptedFilePath,
         };
 
@@ -692,7 +692,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = "empty.log",
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = Path.Join("logs", "empty-decrypted.log"),
         };
 
@@ -715,7 +715,11 @@ public class DecryptCommandTests : CommandTestBase
         FileSystem.AddFile("empty.log", new MockFileData(Array.Empty<byte>()));
         ConfigureFileResolver(EncryptedFile, "empty.log");
         DecryptCommand command = GetSut();
-        DecryptCommand.Settings settings = new() { InputPath = "*.log", KeyFile = _privateKeyPath };
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = "*.log",
+            KeyFiles = [_privateKeyPath],
+        };
 
         // Act
         int result = await command.ExecuteAsync(
@@ -756,7 +760,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = "enc.log",
-            KeyFile = keyPath,
+            KeyFiles = [keyPath],
             OutputPath = decryptedFilePath,
         };
 
@@ -793,7 +797,11 @@ public class DecryptCommandTests : CommandTestBase
             .ReturnsNull();
 
         DecryptCommand command = GetSut();
-        DecryptCommand.Settings settings = new() { InputPath = EncryptedFile, KeyFile = keyPath };
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = EncryptedFile,
+            KeyFiles = [keyPath],
+        };
 
         // Act
         int result = await command.ExecuteAsync(
@@ -823,7 +831,11 @@ public class DecryptCommandTests : CommandTestBase
             .Returns("wrong-passphrase");
 
         DecryptCommand command = GetSut();
-        DecryptCommand.Settings settings = new() { InputPath = EncryptedFile, KeyFile = keyPath };
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = EncryptedFile,
+            KeyFiles = [keyPath],
+        };
 
         // Act
         int result = await command.ExecuteAsync(
@@ -869,7 +881,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = decryptedFilePath,
             Json = true,
         };
@@ -915,7 +927,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = "empty.log",
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = Path.Join("logs", "empty-decrypted.log"),
             Json = true,
         };
@@ -958,7 +970,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = decryptedFilePath,
         };
 
@@ -987,7 +999,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = decryptedFilePath,
             Quiet = true,
         };
@@ -1016,7 +1028,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = "missing/*.log",
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             Quiet = true,
         };
 
@@ -1042,7 +1054,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = EncryptedFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = decryptedFilePath,
             Verbose = true,
         };
@@ -1076,7 +1088,7 @@ public class DecryptCommandTests : CommandTestBase
         DecryptCommand.Settings settings = new()
         {
             InputPath = weirdFile,
-            KeyFile = _privateKeyPath,
+            KeyFiles = [_privateKeyPath],
             OutputPath = Path.Join("logs", "weird[1].decrypted.log"),
         };
 
@@ -1092,7 +1104,10 @@ public class DecryptCommandTests : CommandTestBase
         TestConsole.Output.ShouldContain("weird[1].log");
     }
 
-    private DecryptCommand GetSut(IFileSystem? fileSystem = null)
+    private DecryptCommand GetSut(
+        IFileSystem? fileSystem = null,
+        IAlgorithmSupport? algorithmSupport = null
+    )
     {
         return new DecryptCommand(
             Writer,
@@ -1100,7 +1115,8 @@ public class DecryptCommandTests : CommandTestBase
             _inputResolver,
             _outputResolver,
             _passphraseResolver,
-            new DecryptReporter(Writer)
+            new DecryptReporter(Writer),
+            algorithmSupport ?? new AlgorithmSupport()
         );
     }
 
@@ -1161,4 +1177,367 @@ public class DecryptCommandTests : CommandTestBase
 
     private void ConfigureFileResolver(params string[] encryptedFiles) =>
         _inputResolver.ResolveFiles(Arg.Any<string>()).Returns(encryptedFiles);
+
+    #region Post-quantum and multi-key Tests
+
+    // Source: issue #141 CLI support: decrypt detects the key type from the key file, accepts
+    // --key more than once paired with --id in order or one --id for all, so a file holding an RSA
+    // v2 session (key id A) and an ML-KEM v3 session (key id B) decrypts in one run; the session
+    // table and --json gain each session's key algorithm; a v3 session on a platform without ML-KEM
+    // gets a specific message.
+
+    private const string RsaSessionLine = "2026-12-22 10:00:00 [INF] Written under the RSA key\n";
+    private const string PqcSessionLine = "2026-12-22 11:00:00 [INF] Written under the PQC key\n";
+    private const string MixedLog = "mixed.log";
+    private const string KeyPassphrase = "mixed-run-secret";
+
+    [Theory]
+    [InlineData(KeyAlgorithm.MLKem768, "ml-kem-768")]
+    [InlineData(KeyAlgorithm.MLKem1024, "ml-kem-1024")]
+    [InlineData(KeyAlgorithm.MLKem768WithECDiffieHellmanP256, "ml-kem-768-p256")]
+    public async Task ExecuteAsync_RsaAndPqcSessionsInOneFile_DecryptsBothWithOneKeyPerId(
+        KeyAlgorithm algorithm,
+        string algorithmName
+    )
+    {
+        Pqc.RequireOrSkip(algorithm);
+        (string rsaKeyPath, string pqcKeyPath) = AddMixedLogAndKeys(algorithm, "A", "B");
+        string output = Path.Join("logs", "mixed.decrypted.log");
+        DecryptCommand command = GetSut();
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = MixedLog,
+            KeyFiles = [rsaKeyPath, pqcKeyPath],
+            KeyIds = ["A", "B"],
+            OutputPath = output,
+        };
+
+        int result = await command.ExecuteAsync(
+            new CommandContext(Arguments, Remaining, "decrypt", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        (
+            await FileSystem.File.ReadAllTextAsync(output, TestContext.Current.CancellationToken)
+        ).ShouldBe(RsaSessionLine + PqcSessionLine);
+        // The session table names each session's algorithm next to its key id.
+        string table = TestConsole.Output;
+        table.ShouldContain("Algorithm");
+        table.ShouldMatch(@"│\s*0\s*│\s*v2\s*│\s*A\s*│\s*rsa\s*│");
+        table.ShouldMatch($@"│\s*1\s*│\s*v3\s*│\s*B\s*│\s*{algorithmName}\s*│");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithJson_ReportsEachSessionsKeyAlgorithmUnderSchemaVersion1()
+    {
+        Pqc.RequireOrSkip(KeyAlgorithm.MLKem768);
+        using TestConsole stderrConsole = new();
+        Writer.ErrorConsoleFactory = () => stderrConsole;
+        (string rsaKeyPath, string pqcKeyPath) = AddMixedLogAndKeys(
+            KeyAlgorithm.MLKem768,
+            "A",
+            "B"
+        );
+        DecryptCommand command = GetSut();
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = MixedLog,
+            KeyFiles = [rsaKeyPath, pqcKeyPath],
+            KeyIds = ["A", "B"],
+            OutputPath = Path.Join("logs", "mixed.decrypted.log"),
+            Json = true,
+        };
+
+        int result = await command.ExecuteAsync(
+            new CommandContext(Arguments, Remaining, "decrypt", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(
+            TestConsole.Output
+        );
+        doc.RootElement.GetProperty("schemaVersion").GetInt32().ShouldBe(1);
+        System.Text.Json.JsonElement sessions = doc
+            .RootElement.GetProperty("files")[0]
+            .GetProperty("sessions");
+        sessions.GetArrayLength().ShouldBe(2);
+        sessions[0].GetProperty("keyId").GetString().ShouldBe("A");
+        sessions[0].GetProperty("keyAlgorithm").GetString().ShouldBe("rsa");
+        sessions[1].GetProperty("keyId").GetString().ShouldBe("B");
+        sessions[1].GetProperty("keyAlgorithm").GetString().ShouldBe("ml-kem-768");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_OneIdForSeveralKeys_AppliesItToEveryKey()
+    {
+        Pqc.RequireOrSkip(KeyAlgorithm.MLKem768);
+        (string rsaKeyPath, string pqcKeyPath) = AddMixedLogAndKeys(
+            KeyAlgorithm.MLKem768,
+            "shared",
+            "shared"
+        );
+        string output = Path.Join("logs", "mixed.decrypted.log");
+        DecryptCommand command = GetSut();
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = MixedLog,
+            KeyFiles = [rsaKeyPath, pqcKeyPath],
+            KeyIds = ["shared"],
+            OutputPath = output,
+        };
+
+        int result = await command.ExecuteAsync(
+            new CommandContext(Arguments, Remaining, "decrypt", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        (
+            await FileSystem.File.ReadAllTextAsync(output, TestContext.Current.CancellationToken)
+        ).ShouldBe(RsaSessionLine + PqcSessionLine);
+    }
+
+    [Fact]
+    public void Validate_IdCountNeitherOneNorKeyCount_FailsNamingTheRule()
+    {
+        FileSystem.AddFile("second.pem", new MockFileData(_privateKey));
+        DecryptCommand command = GetSut();
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = EncryptedFile,
+            KeyFiles = [_privateKeyPath, "second.pem"],
+            KeyIds = ["A", "B", "C"],
+        };
+
+        ValidationResult result = command.Validate(
+            new CommandContext(Arguments, Remaining, "decrypt", null),
+            settings
+        );
+
+        result.Successful.ShouldBeFalse();
+        result.Message.ShouldNotBeNull();
+        result.Message.ShouldContain("2 key file(s) and 3 --id value(s)");
+    }
+
+    [Fact]
+    public void Validate_SecondKeyFileMissing_FailsNamingThatFile()
+    {
+        DecryptCommand command = GetSut();
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = EncryptedFile,
+            KeyFiles = [_privateKeyPath, "missing.pem"],
+        };
+
+        ValidationResult result = command.Validate(
+            new CommandContext(Arguments, Remaining, "decrypt", null),
+            settings
+        );
+
+        result.Successful.ShouldBeFalse();
+        result.Message.ShouldNotBeNull();
+        result.Message.ShouldContain("Key file 'missing.pem' does not exist");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TwoRsaKeysUnderOneId_ExitsUsageError()
+    {
+        (_, string secondKey) = CryptographicUtils.GenerateRsaKeyPair();
+        FileSystem.AddFile("second.pem", new MockFileData(secondKey));
+        DecryptCommand command = GetSut();
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = EncryptedFile,
+            KeyFiles = [_privateKeyPath, "second.pem"],
+        };
+
+        int result = await command.ExecuteAsync(
+            new CommandContext(Arguments, Remaining, "decrypt", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.UsageError);
+        FlatOutput.ShouldContain("check the --id values");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_V3SessionOnPlatformWithoutMLKem_NamesTheRequirementAndKeepsRsaSession()
+    {
+        // The RSA key alone is what a user on such a platform can load; the seam plays the platform.
+        Pqc.RequireOrSkip(KeyAlgorithm.MLKem768);
+        (string rsaKeyPath, _) = AddMixedLogAndKeys(KeyAlgorithm.MLKem768, "A", "B");
+        string output = Path.Join("logs", "mixed.decrypted.log");
+        DecryptCommand command = GetSut(algorithmSupport: RsaOnly());
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = MixedLog,
+            KeyFiles = [rsaKeyPath],
+            KeyIds = ["A"],
+            OutputPath = output,
+        };
+
+        int result = await command.ExecuteAsync(
+            new CommandContext(Arguments, Remaining, "decrypt", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        (
+            await FileSystem.File.ReadAllTextAsync(output, TestContext.Current.CancellationToken)
+        ).ShouldBe(RsaSessionLine);
+        string console = FlatOutput;
+        console.ShouldContain(
+            "1 session(s) use ml-kem-768 (key id 'B'), which this platform cannot decrypt."
+        );
+        console.ShouldContain("OpenSSL 3.5");
+        console.ShouldContain("Windows 11 24H2");
+        console.ShouldContain("Windows Server 2025");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_V3SessionBeforeRsaSessionOnPlatformWithoutMLKem_SkipsItAndKeepsTheRsaSession()
+    {
+        // A log rolled back from ML-KEM to RSA: the refused v3 header comes first, and the reader
+        // must count it as failed and resync to the RSA session rather than abort the file.
+        Pqc.RequireOrSkip(KeyAlgorithm.MLKem768);
+        (string rsaKeyPath, _) = AddMixedLogAndKeys(
+            KeyAlgorithm.MLKem768,
+            "A",
+            "B",
+            pqcSessionFirst: true
+        );
+        string output = Path.Join("logs", "mixed.decrypted.log");
+        DecryptCommand command = GetSut(algorithmSupport: RsaOnly());
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = MixedLog,
+            KeyFiles = [rsaKeyPath],
+            KeyIds = ["A"],
+            OutputPath = output,
+        };
+
+        int result = await command.ExecuteAsync(
+            new CommandContext(Arguments, Remaining, "decrypt", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.Success);
+        (
+            await FileSystem.File.ReadAllTextAsync(output, TestContext.Current.CancellationToken)
+        ).ShouldBe(RsaSessionLine);
+        string console = FlatOutput;
+        console.ShouldContain(
+            "1 session(s) use ml-kem-768 (key id 'B'), which this platform cannot decrypt."
+        );
+        console.ShouldContain("1 failed headers and 0 failed messages");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_V3SessionOnPlatformWithoutMLKemWithStrict_FailsTheFileNamingTheRequirement()
+    {
+        Pqc.RequireOrSkip(KeyAlgorithm.MLKem768);
+        (string rsaKeyPath, _) = AddMixedLogAndKeys(KeyAlgorithm.MLKem768, "A", "B");
+        DecryptCommand command = GetSut(algorithmSupport: RsaOnly());
+        DecryptCommand.Settings settings = new()
+        {
+            InputPath = MixedLog,
+            KeyFiles = [rsaKeyPath],
+            KeyIds = ["A"],
+            OutputPath = Path.Join("logs", "mixed.decrypted.log"),
+            Strict = true,
+        };
+
+        int result = await command.ExecuteAsync(
+            new CommandContext(Arguments, Remaining, "decrypt", null),
+            settings,
+            CancellationToken.None
+        );
+
+        result.ShouldBe(ExitCodes.RuntimeFailure);
+        FlatOutput.ShouldContain("ml-kem-768, which this platform cannot decrypt");
+        FlatOutput.ShouldContain("OpenSSL 3.5");
+    }
+
+    /// <summary>
+    /// The console output with each run of whitespace, including the console's line wrapping, as one space.
+    /// </summary>
+    private string FlatOutput =>
+        System.Text.RegularExpressions.Regex.Replace(TestConsole.Output, @"\s+", " ");
+
+    private static IAlgorithmSupport RsaOnly()
+    {
+        IAlgorithmSupport support = Substitute.For<IAlgorithmSupport>();
+        support.IsSupported(KeyAlgorithm.Rsa).Returns(true);
+        return support;
+    }
+
+    /// <summary>
+    /// Adds <see cref="MixedLog"/>: a sealed RSA v2 session under <paramref name="rsaKeyId"/>
+    /// followed by a sealed v3 session of <paramref name="algorithm"/> under
+    /// <paramref name="pqcKeyId"/>, as a log rotated from RSA to a post-quantum key holds. Both
+    /// private keys are written passphrase-encrypted, as generate writes them.
+    /// </summary>
+    private (string RsaKeyPath, string PqcKeyPath) AddMixedLogAndKeys(
+        KeyAlgorithm algorithm,
+        string rsaKeyId,
+        string pqcKeyId,
+        bool pqcSessionFirst = false
+    )
+    {
+        (string rsaPublic, string rsaPrivate) = CryptographicUtils.GenerateKeyPair(
+            KeyAlgorithm.Rsa,
+            KeyPassphrase
+        );
+        (string pqcPublic, string pqcPrivate) = CryptographicUtils.GenerateKeyPair(
+            algorithm,
+            KeyPassphrase
+        );
+
+        using MemoryStream log = new();
+        if (pqcSessionFirst)
+        {
+            WriteSession(log, EncryptionKey.FromPem(pqcPublic), pqcKeyId, PqcSessionLine);
+            WriteSession(log, EncryptionKey.FromPem(rsaPublic), rsaKeyId, RsaSessionLine);
+        }
+        else
+        {
+            WriteSession(log, EncryptionKey.FromPem(rsaPublic), rsaKeyId, RsaSessionLine);
+            WriteSession(log, EncryptionKey.FromPem(pqcPublic), pqcKeyId, PqcSessionLine);
+        }
+        FileSystem.AddFile(MixedLog, new MockFileData(log.ToArray()));
+        ConfigureFileResolver(MixedLog);
+
+        string rsaKeyPath = Path.Join("keys", "rsa", "private_key.pem");
+        string pqcKeyPath = Path.Join("keys", "pqc", "private_key.pem");
+        FileSystem.AddFile(rsaKeyPath, new MockFileData(rsaPrivate));
+        FileSystem.AddFile(pqcKeyPath, new MockFileData(pqcPrivate));
+        _passphraseResolver
+            .Resolve(Arg.Any<string?>(), Arg.Any<string?>(), confirm: false)
+            .Returns(KeyPassphrase);
+        return (rsaKeyPath, pqcKeyPath);
+    }
+
+    private static void WriteSession(Stream log, EncryptionKey key, string keyId, string line)
+    {
+        using MemoryStream session = new();
+        using (LogWriter writer = new(session, key, keyId))
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(line);
+            writer.Write(bytes, 0, bytes.Length);
+            writer.Flush();
+        }
+
+        // Disposing the writer seals the session and closes the stream; ToArray still reads it.
+        log.Write(session.ToArray());
+    }
+
+    #endregion
 }

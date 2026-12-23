@@ -55,7 +55,7 @@ public class ExampleIntegrationTests : CliIntegrationTestBase
     {
         // Act — --plaintext keeps the run independent of passphrase sources/interactivity
         CommandAppResult result = await Tester.RunAsync(
-            ["generate", "-o", "keys", "-q", "--plaintext"],
+            ["generate", "-o", "keys", "--algorithm", "rsa", "-q", "--plaintext"],
             TestContext.Current.CancellationToken
         );
 
