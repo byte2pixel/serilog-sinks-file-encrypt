@@ -4,7 +4,7 @@
 [![CodeQL](https://github.com/byte2pixel/serilog-sinks-file-encrypt/actions/workflows/codeql-analysis.yaml/badge.svg)](https://github.com/byte2pixel/serilog-sinks-file-encrypt/actions/workflows/codeql-analysis.yaml)
 [![codecov](https://codecov.io/gh/byte2pixel/serilog-sinks-file-encrypt/graph/badge.svg?token=HCDP3VVZ5B)](https://codecov.io/gh/byte2pixel/serilog-sinks-file-encrypt)
 
-A [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) hook that encrypts log files using RSA and AES-GCM hybrid encryption. This package provides secure logging by encrypting log data before writing to disk, ensuring sensitive information remains protected.
+A [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) hook that encrypts log files with AES-256-GCM, using RSA or post-quantum ML-KEM keys to protect each session's key. This package provides secure logging by encrypting log data before writing to disk, ensuring sensitive information remains protected.
 
 ## 📦 Packages
 
@@ -30,13 +30,14 @@ All packages in this repository are released **in lockstep** — every package i
 
 ## ✨ Features
 
-- Transparent encryption of log files using hybrid RSA + AES-GCM cryptography
-- **Tamper-evident v2 format (v6.0.0+)** — frame ordering and session identity are bound into the AES-GCM authenticated data, and cleanly closed logs end with an authenticated seal, making truncation, reordering, and splicing detectable; per-session `SealStatus` is reported on decryption
+- Transparent encryption of log files using AES-256-GCM frames, with the session key protected by RSA-OAEP or by ML-KEM
+- **Post-quantum key protection (v3 format)** — ML-KEM-768, ML-KEM-1024 and a hybrid ML-KEM-768 + P-256 key (the CLI's default) protect each session's key, so a copied log does not expose it to a future quantum computer. Requires Windows 11 24H2 or later, Windows Server 2025, or Linux with OpenSSL 3.5 or later; see [the post-quantum guide](docs/post-quantum.md)
+- **Tamper-evident v2 and v3 formats (v6.0.0+)** — frame ordering and session identity are bound into the AES-GCM authenticated data, and cleanly closed logs end with an authenticated seal, making truncation, reordering, and splicing detectable; per-session `SealStatus` is reported on decryption
 - **Key rotation** — assign a key ID to each `EncryptHooks` instance; the decryption layer selects the correct key automatically
 - CLI utilities for key generation, decryption (including `--require-sealed` verification), and batch processing of encrypted logs
 - Memory-optimized streaming for large log files
 - Programmatic decryption via `Serilog.Sinks.File.Decrypt` — supports custom key providers for Azure Key Vault, AWS KMS, etc.
-- **Backward compatible reading** — v6.x decrypts v1-format files written by v3.x–v5.x (v5.x and earlier cannot read v6 files)
+- **Backward compatible reading** — v7.x reads v1, v2 and v3 files, and one file may hold all three. v6.x reads v1 and v2 (v5.x and earlier cannot read v6 files). See the [format versions table in the changelog](CHANGELOG.md)
 
 ## 📖 Documentation
 
@@ -48,12 +49,16 @@ Detailed installation, configuration, and usage instructions are provided in the
 - 📄 [Serilog.Sinks.File.Encrypt.Core](resources/nuget/Serilog.Sinks.File.Encrypt.Core.md) — shared primitives (transitive dependency)
 - 📊 [Performance Benchmarks & Analysis](examples/Example.Benchmarks/README.md)
 - 📋 [Changelog & Migration Guide](CHANGELOG.md)
+- 🔐 [Post-quantum protection guide](docs/post-quantum.md) — why, which algorithm, platform matrix, key generation, rotation, cloud key services
+- 📐 [On-disk format specification](docs/format.md) — byte-level layout of v1, v2 and v3
+- 🛡️ [Security policy, algorithms and threat model](SECURITY.md)
 
 Runnable examples live in [`examples/`](examples):
 
 - 🖥️ [Console application](examples/Example.Console) — end-to-end walkthrough: generate keys, write encrypted logs, decrypt with the CLI
 - 🌐 [ASP.NET Core Web API](examples/Example.WebApi) — environment-specific configuration with encryption enabled only in Production
 - 🔀 [Mixed-version decryption](examples/Example.FileBasedApp) — proves v6.0.0 decrypts a single file containing sessions written by both v4.0.0 (v1 format) and v6.0.0 (v2 format)
+- 🔑 [Post-quantum file-based apps](examples/Example.PostQuantum) — one file holding an RSA session and an ML-KEM session, decrypted in one pass with a capability check
 
 Please refer to these files for up-to-date and comprehensive documentation for each package.
 

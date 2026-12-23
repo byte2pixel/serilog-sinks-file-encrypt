@@ -9,6 +9,9 @@
 A library for decrypting log files encrypted with [Serilog.Sinks.File.Encrypt](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt).
 
 > [!WARNING]
+> **v7.0.0 — Post-quantum sessions**
+> This version also reads the **v3 format**, written with ML-KEM-768, ML-KEM-1024 and hybrid ML-KEM-768 + P-256 keys. One file may hold v1, v2 and v3 sessions, and `DecryptionOptions` needs `KeyProvider` for RSA sessions and `KemKeyProvider` for ML-KEM sessions. Readers older than 7.0.0 cannot read v3. See the [format versions table](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/CHANGELOG.md#format-versions).
+
 > **v6.0.0 — Seal verification**
 > This version reads both the new **v2 format** (with per-frame authenticated ordering and an end-of-log seal) and the legacy v1 format from v3.x–v5.x. `DecryptionResult` now includes per-session detail (`Sessions`, `SealStatus`) and `DecryptionOptions` gains `RequireSealed`. See [Verifying completeness](#verifying-completeness-seal-status) below.
 
@@ -227,7 +230,7 @@ public class AzureKeyVaultProvider : IKeyProvider
 }
 ```
 
-For ML-KEM (v3) files, implement `IKemKeyProvider` instead and set `DecryptionOptions.KemKeyProvider`. It receives a `KemDecapsulationRequest` (key id, algorithm and the encapsulation from the header) and returns the shared secret; for the hybrid ML-KEM-768 + P-256 algorithm that is the composite KEM's combined secret of both halves. `LocalKeyProvider` implements both interfaces, so one instance can hold an RSA key and an ML-KEM or hybrid key under the same key id. It reads a hybrid private key as two PKCS#8 PEM blocks in one text, the ML-KEM-768 key first and the P-256 key second, plain or passphrase-encrypted. Set at least one of `KeyProvider` and `KemKeyProvider`; `SessionResult.KeyAlgorithm` reports which algorithm protected each session.
+For ML-KEM (v3) files, implement `IKemKeyProvider` instead and set `DecryptionOptions.KemKeyProvider`. It receives a `KemDecapsulationRequest` (key id, algorithm and the encapsulation from the header) and returns the shared secret; for the hybrid ML-KEM-768 + P-256 algorithm that is the composite KEM's combined secret of both halves. `LocalKeyProvider` implements both interfaces, so one instance can hold an RSA key and an ML-KEM or hybrid key under the same key id. It reads a hybrid private key as two PKCS#8 PEM blocks in one text, the ML-KEM-768 key first and the P-256 key second, plain or passphrase-encrypted. Set `KeyProvider` for RSA sessions and `KemKeyProvider` for ML-KEM sessions; a file that holds both kinds needs both, and a session whose provider is not set fails with an `InvalidOperationException` that names the missing option; `SessionResult.KeyAlgorithm` reports which algorithm protected each session.
 
 ## API Reference
 
@@ -355,7 +358,7 @@ public enum SealStatus
 - Keep private keys secure; never include them in application deployment artifacts
 - Store private keys in secure key management systems in production (Azure Key Vault, AWS Secrets Manager, etc.)
 - Restrict filesystem access to encrypted log files and private keys
-- Use 2048-bit RSA keys minimum; the CLI default is 3072-bit (use 4096-bit for enhanced security)
+- Prefer a post-quantum key: the CLI's default is a hybrid ML-KEM-768 + P-256 key. For RSA keys use 3072-bit or larger (2048-bit is the enforced minimum; the CLI's RSA default is 3072-bit)
 
 ## Versioning
 
@@ -364,6 +367,7 @@ All packages in this repository (`Serilog.Sinks.File.Encrypt`, `Serilog.Sinks.Fi
 ## Requirements
 
 - **.NET 10.0** (LTS), or a compatible higher runtime — see the [support policy](https://github.com/byte2pixel/serilog-sinks-file-encrypt#-net-support-policy)
+- For ML-KEM and hybrid sessions: Windows 11 24H2 or later, Windows Server 2025, or Linux with OpenSSL 3.5 or later. Not macOS on .NET 10. The reader needs the same platform as the writer.
 - Log files created with [Serilog.Sinks.File.Encrypt](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt) v3.0.0 or later
 
 ## Related Packages

@@ -19,7 +19,7 @@ values from memory.
   `SHA-256(full session header)` (32) + frame sequence (8, big-endian, starts at 0) +
   frame type (1). A clean close writes an authenticated end-of-log **seal record**
   (marker `0xFF 0x42 0x32 0x53`, encrypted payload = final frame count as big-endian ulong).
-- **v3** (ML-KEM keys) — frames, seal and associated data exactly as v2; only the header differs.
+- **v3** (ML-KEM and hybrid keys) — frames, seal and associated data exactly as v2; only the header differs.
   Layout after magic(8) and version `0x03`: suite id (u16 BE) | key id length (u8) + UTF-8 key id
   (up to 255 bytes) | extensions length (u16) + TLVs (type u16 BE, length u16 BE; type high bit
   `0x8000` = critical) | encapsulation length (u16, must equal the suite's fixed length) |

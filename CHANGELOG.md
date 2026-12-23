@@ -40,6 +40,23 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 - The session table gains an `Algorithm` column and each `--json` session gains `keyAlgorithm` (`rsa`, `ml-kem-768`, `ml-kem-1024` or `ml-kem-768-p256`). The addition is backward compatible, so `schemaVersion` stays `1`.
 - A v3 session on a platform without ML-KEM is reported with its key id, algorithm and the platform requirement, instead of only counting as a failed header. The file's other sessions still decrypt.
 
+### Format versions
+
+Which library versions write and read each on-disk format. The byte layout of each version is in
+[docs/format.md](docs/format.md).
+
+| Format | Written by | Read by 3.0.0 to 5.x | Read by 6.x | Read by 7.0.0 |
+|---|---|---|---|---|
+| v1 (RSA-OAEP, no seal) | 3.0.0 to 5.x | Yes | Yes | Yes |
+| v2 (RSA-OAEP, sealed) | 6.0.0 onward, RSA keys | No | Yes | Yes |
+| v3 (ML-KEM and hybrid, sealed) | 7.0.0, ML-KEM and hybrid keys | No | No | Yes |
+
+- A 7.0.0 reader opens a file that mixes v1, v2 and v3 sessions in one pass.
+- The 6.x line reads v1 and v2 and cannot read v3. Upgrade every reader to 7.0.0 before writers switch
+  to a post-quantum key.
+- Library versions before 3.0.0 wrote a different header that this table does not cover. The 3.0.0
+  notes state that files from those versions are not compatible.
+
 ### ⚠️ Breaking Changes
 
 #### `serilog-encrypt generate` writes a hybrid key by default

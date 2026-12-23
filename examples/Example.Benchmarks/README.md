@@ -15,9 +15,34 @@ cd examples/Example.Benchmarks
 dotnet run -c Release --framework net10.0
 ```
 
-Select from the interactive menu which benchmark(s) to run.
+Select from the interactive menu which benchmark(s) to run, or pass the selection as an argument,
+for example `dotnet run -c Release -- 5` for the session establishment suite.
+
+| Selection | Suite |
+|-----------|-------|
+| 1 | Encrypted stream (low-level writer) |
+| 2 | Serilog file sink comparison |
+| 3 | Web API request simulation |
+| 4 | Background worker simulation |
+| 5 | Session establishment (RSA-2048/3072/4096, ML-KEM-768/1024, hybrid) |
+| 6 | Run all of the above |
 
 Results are saved to `BenchmarkDotNet.Artifacts/results/` with HTML, CSV, and Markdown formats.
+
+### Keys
+
+Each run generates its key pairs in memory during setup, so nothing is read from disk and no key
+material is stored in the repository. The suites that write logs take a `Key` parameter that is
+RSA-3072 or ML-KEM-768 (the session establishment suite covers every key type). ML-KEM needs the
+platform support described in [docs/post-quantum.md](../../docs/post-quantum.md); on an
+unsupported platform the setup fails with `PlatformNotSupportedException` instead of reporting
+partial numbers.
+
+### Machine state
+
+Numbers in [Benchmarks.md](Benchmarks.md) and the tables below come from one run on an otherwise
+quiet machine. The machine state of each run is recorded beside its numbers. Compare results only
+within the same machine and state.
 
 ---
 

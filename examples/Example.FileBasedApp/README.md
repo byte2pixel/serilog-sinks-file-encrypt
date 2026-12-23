@@ -33,7 +33,7 @@ Run everything from this directory.
 ### 1. Generate a key pair
 
 ```bash
-serilog-encrypt generate --output . --format Xml --plaintext
+serilog-encrypt generate --output . --algorithm rsa --format Xml --plaintext
 ```
 
 This creates `public_key.xml` and `private_key.xml`, which the programs read directly with

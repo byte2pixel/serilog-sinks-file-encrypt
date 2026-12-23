@@ -26,7 +26,7 @@ Generate fresh encryption keys for this example:
 cd examples/Example.Console
 
 # Generate new RSA keys
-serilog-encrypt generate --output . --format Xml --plaintext
+serilog-encrypt generate --output . --algorithm rsa --format Xml --plaintext
 ```
 
 This creates two files:
