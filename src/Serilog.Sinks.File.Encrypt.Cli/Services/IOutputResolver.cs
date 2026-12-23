@@ -19,4 +19,17 @@ public interface IOutputResolver
     /// </param>
     /// <returns>The resolved absolute-or-relative output file path.</returns>
     string ResolveOutputPath(string inputFile, string inputPath, string? outputPath);
+
+    /// <summary>
+    /// Resolves the output file path like
+    /// <see cref="ResolveOutputPath(string, string, string?)"/>, inserting
+    /// <c>.</c><paramref name="suffix"/> instead of <c>.decrypted</c> before the extension when the
+    /// file name is computed (e.g. <c>reencrypted</c> gives <c>app.reencrypted.log</c>).
+    /// </summary>
+    /// <param name="inputFile">The specific input file being processed.</param>
+    /// <param name="inputPath">The original input path supplied by the user.</param>
+    /// <param name="outputPath">The output path specified by the user, or <see langword="null"/>.</param>
+    /// <param name="suffix">The name part inserted before the extension.</param>
+    /// <returns>The resolved absolute-or-relative output file path.</returns>
+    string ResolveOutputPath(string inputFile, string inputPath, string? outputPath, string suffix);
 }

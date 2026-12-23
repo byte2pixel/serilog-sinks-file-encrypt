@@ -45,6 +45,15 @@ public static class ExitCodes
     public const int NotSealed = 5;
 
     /// <summary>
+    /// reencrypt refused a file that holds a damaged session (seal count mismatch, invalid seal
+    /// or a frame that failed to decrypt) or bytes it could not decrypt, and wrote nothing for it.
+    /// --allow-damaged writes such sessions unsealed instead. In a reencrypt run,
+    /// <see cref="RuntimeFailure"/> &gt; <see cref="UsageError"/> &gt; <see cref="Damaged"/>
+    /// &gt; <see cref="NothingDecrypted"/>.
+    /// </summary>
+    public const int Damaged = 6;
+
+    /// <summary>
     /// Maps a raw Spectre.Console.Cli result to the documented contract: parse and
     /// validation failures surface as negative values and become
     /// <see cref="UsageError"/>; everything else passes through unchanged.

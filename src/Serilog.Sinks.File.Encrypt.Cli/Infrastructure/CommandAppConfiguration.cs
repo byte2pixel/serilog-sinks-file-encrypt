@@ -32,6 +32,7 @@ public static class CommandAppConfiguration
         const string PrivateKey = "private_key.pem";
         const string Decrypt = "decrypt";
         const string Generate = "generate";
+        const string Reencrypt = "reencrypt";
 
         return c =>
         {
@@ -91,6 +92,69 @@ public static class CommandAppConfiguration
                 .WithExample(Decrypt, "app.log", "-k", PrivateKey, "--require-sealed")
                 .WithExample(Decrypt, "app.log", "-k", PrivateKey, "--verbose")
                 .WithExample(Decrypt, "./logs/*.log", "-k", PrivateKey, "--audit-log", "audit.log");
+
+            c.AddCommand<ReencryptCommand>(Reencrypt)
+                .WithDescription(
+                    "Re-encrypt encrypted log files under a new public key, session by session, "
+                        + "for example from an RSA key to a hybrid ML-KEM key. The input is never "
+                        + "changed; only sessions verified sealed are sealed again. "
+                        + "Exit codes: 0 success, 1 runtime failure, 2 usage error or refused output, "
+                        + "3 no files matched, 4 nothing decrypted, 6 damaged sessions refused."
+                )
+                .WithExample(Reencrypt, "app.log", "-k", "rsa_key.pem", "--to", "public_key.pem")
+                .WithExample(
+                    Reencrypt,
+                    "logs/*.log",
+                    "-k",
+                    "rsa_key.pem",
+                    "--to",
+                    "public_key.pem",
+                    "--to-id",
+                    "2027"
+                )
+                .WithExample(
+                    Reencrypt,
+                    "app.log",
+                    "-k",
+                    "rsa_key.pem",
+                    "--id",
+                    "A",
+                    "-k",
+                    "mlkem_key.pem",
+                    "--id",
+                    "B",
+                    "--to",
+                    "public_key.pem"
+                )
+                .WithExample(
+                    Reencrypt,
+                    "app.log",
+                    "-k",
+                    "rsa_key.pem",
+                    "--to",
+                    "public_key.pem",
+                    "-o",
+                    "./migrated"
+                )
+                .WithExample(
+                    Reencrypt,
+                    "app.log",
+                    "-k",
+                    "rsa_key.pem",
+                    "--to",
+                    "public_key.pem",
+                    "--allow-damaged"
+                )
+                .WithExample(
+                    Reencrypt,
+                    "app.log",
+                    "-k",
+                    "rsa_key.pem",
+                    "--to",
+                    "public_key.pem",
+                    "--force",
+                    "--json"
+                );
             c.ValidateExamples();
         };
     }

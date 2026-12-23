@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using Serilog.Sinks.File.Decrypt.Interfaces;
 using Serilog.Sinks.File.Decrypt.Models;
+using Serilog.Sinks.File.Decrypt.Sinks;
 using Serilog.Sinks.File.Encrypt;
 
 namespace Serilog.Sinks.File.Decrypt;
@@ -33,6 +35,7 @@ public sealed class LogReader : IDisposable
     private int _resyncAttempts;
     private long _nextSyncPosition;
     private readonly List<SessionResult> _sessions = [];
+    private IDecryptedRecordSink _sink = NullRecordSink.Instance;
 
     /// <summary>
     /// Initializes a new instance of the EncryptedLogReader class with the specified input stream and decryption options.
@@ -80,14 +83,33 @@ public sealed class LogReader : IDisposable
     /// <param name="output">The output stream.</param>
     /// <param name="cancellationToken">The cancellation token</param>
     /// <exception cref="CryptographicException">Thrown if decryption fails and the error handling mode is set to ThrowException, or if no messages were decrypted from the input stream.</exception>
-    public async Task<DecryptionResult> DecryptToStreamAsync(
+    public Task<DecryptionResult> DecryptToStreamAsync(
         Stream output,
         CancellationToken cancellationToken = default
     )
     {
+        ArgumentNullException.ThrowIfNull(output);
+        return DecryptToSinkAsync(new StreamRecordSink(output), cancellationToken);
+    }
+
+    /// <summary>
+    /// Decrypts the log stream like <see cref="DecryptToStreamAsync"/>, handing each decrypted frame,
+    /// each finished session and each failed header to <paramref name="sink"/> instead of writing
+    /// one plaintext stream, so the caller keeps the frame and session boundaries.
+    /// </summary>
+    /// <param name="sink">Receives the decrypted records in file order.</param>
+    /// <param name="cancellationToken">The cancellation token</param>
+    /// <exception cref="CryptographicException">As <see cref="DecryptToStreamAsync"/>.</exception>
+    internal async Task<DecryptionResult> DecryptToSinkAsync(
+        IDecryptedRecordSink sink,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(sink);
+        _sink = sink;
         while (_state != ReaderState.Completed)
         {
-            await ProcessStreamAsync(output, cancellationToken);
+            await ProcessStreamAsync(cancellationToken);
         }
 
         _logger?.Information(
@@ -137,7 +159,7 @@ public sealed class LogReader : IDisposable
         };
     }
 
-    private async Task ProcessStreamAsync(Stream output, CancellationToken cancellationToken)
+    private async Task ProcessStreamAsync(CancellationToken cancellationToken)
     {
         switch (_state)
         {
@@ -155,7 +177,7 @@ public sealed class LogReader : IDisposable
                     _state = ReaderState.Completed;
                     break;
                 }
-                await ProcessMessagesAsync(output, cancellationToken);
+                await ProcessMessagesAsync(cancellationToken);
                 break;
             case ReaderState.Completed:
                 break;
@@ -165,7 +187,7 @@ public sealed class LogReader : IDisposable
         }
     }
 
-    private async Task ProcessMessagesAsync(Stream output, CancellationToken cancellationToken)
+    private async Task ProcessMessagesAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -235,12 +257,7 @@ public sealed class LogReader : IDisposable
             byte[] encryptedMessage = ArrayPool<byte>.Shared.Rent(messageLength);
             try
             {
-                await ReadAndDecryptMessage(
-                    output,
-                    encryptedMessage,
-                    messageLength,
-                    cancellationToken
-                );
+                await ReadAndDecryptMessage(encryptedMessage, messageLength, cancellationToken);
             }
             finally
             {
@@ -274,7 +291,6 @@ public sealed class LogReader : IDisposable
     }
 
     private async Task ReadAndDecryptMessage(
-        Stream output,
         byte[] encryptedMessage,
         int messageLength,
         CancellationToken cancellationToken
@@ -299,9 +315,7 @@ public sealed class LogReader : IDisposable
             _context.FrameSequence++;
             _context.DecryptedMessages++;
 
-            // Write decrypted chunk
-            await output.WriteAsync(plaintext.AsMemory(0, ciphertextLength), cancellationToken);
-            await output.FlushAsync(cancellationToken);
+            await _sink.WriteFrameAsync(plaintext.AsMemory(0, ciphertextLength), cancellationToken);
             _decryptedMessages++;
             _nextSyncPosition = _input.Position;
         }
@@ -509,6 +523,7 @@ public sealed class LogReader : IDisposable
             FailedMessages = _context.FailedMessages,
         };
         _sessions.Add(session);
+        _sink.EndSession(session);
 
         if (status is not SealStatus.Sealed and not SealStatus.NotApplicable)
         {
@@ -654,6 +669,7 @@ public sealed class LogReader : IDisposable
             )
         {
             _failedHeaders++;
+            _sink.HeaderFailed(_nextSyncPosition, ex.Message);
             _nextSyncPosition++;
             throw new CryptographicException(
                 $"Failed to process session at position {_input.Position}: {ex.Message}",
