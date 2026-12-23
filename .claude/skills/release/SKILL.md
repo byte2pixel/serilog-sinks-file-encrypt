@@ -21,9 +21,11 @@ to handle). Never hand-edit version numbers anywhere.
    (`## [X.Y.Z] - YYYY-MM-DD`). Follows Keep a Changelog. Commit via PR if branch protection
    requires it. Previews can release with the section still `Unreleased`.
    Stable releases also move the public API baseline: in each library project
-   (Core, Encrypt, Decrypt), move every line of `PublicAPI.Unshipped.txt` into
+   (Core, Encrypt, Decrypt), move the lines of `PublicAPI.Unshipped.txt` into
    `PublicAPI.Shipped.txt` and leave `PublicAPI.Unshipped.txt` with only its `#nullable enable`
-   line. Do this in the same release commit, before the tag, so the released surface is what
+   line. A `*REMOVED*` line is the exception: do not move it. Delete the old line it names from
+   `PublicAPI.Shipped.txt` and drop the `*REMOVED*` line too; moving it fails the build with
+   RS0024. Do this in the same release commit, before the tag, so the released surface is what
    the baseline pins.
 3. **Confirm with the user** the exact version and target commit — a release is public and
    publishes to nuget.org; it cannot be quietly undone.

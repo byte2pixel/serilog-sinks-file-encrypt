@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>net10.0</TargetFrameworks>
     <IsPackable>true</IsPackable>
-    <Description>Shared cryptographic primitives for Serilog.Sinks.File.Encrypt and Serilog.Sinks.File.Decrypt. Not intended to be referenced directly.</Description>
+    <Description>Shared RSA and post-quantum (ML-KEM and hybrid) cryptographic primitives for Serilog.Sinks.File.Encrypt and Serilog.Sinks.File.Decrypt. Not intended to be referenced directly.</Description>
   </PropertyGroup>
 
   <ItemGroup>

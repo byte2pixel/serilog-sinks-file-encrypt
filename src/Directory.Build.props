@@ -44,7 +44,7 @@
     <PackageProjectUrl>https://github.com/byte2pixel/serilog-sinks-file-encrypt</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReleaseNotes>https://github.com/byte2pixel/serilog-sinks-file-encrypt/releases</PackageReleaseNotes>
-    <PackageTags>serilog;logging;encryption;sink;security;aes;rsa;cryptography;file-encryption;hybrid-encryption;log-security</PackageTags>
+    <PackageTags>serilog;logging;encryption;sink;security;aes;rsa;cryptography;file-encryption;hybrid-encryption;log-security;post-quantum;pqc;ml-kem</PackageTags>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(UseBuildTimeTools)' != 'false'">

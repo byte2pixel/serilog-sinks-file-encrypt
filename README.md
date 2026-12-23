@@ -26,7 +26,7 @@ All packages in this repository are released **in lockstep** — every package i
 | `Serilog.Sinks.File.Encrypt.Cli` | ✅ |
 | `Serilog.Sinks.File.Encrypt.Core` | ✅ |
 
-**Always use the same version across all packages.** For example, if you install `Serilog.Sinks.File.Encrypt` v6.0.0, install `Serilog.Sinks.File.Decrypt` v6.0.0 as well. Mixing versions is not supported and may produce unexpected behaviour.
+**Always use the same version across all packages.** For example, if you install `Serilog.Sinks.File.Encrypt` v7.0.0, install `Serilog.Sinks.File.Decrypt` v7.0.0 as well. Mixing versions is not supported and may produce unexpected behaviour.
 
 ## ✨ Features
 

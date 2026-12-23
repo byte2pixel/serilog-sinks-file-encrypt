@@ -24,10 +24,10 @@ session table and `--json`, and the messages on a platform without ML-KEM.
 
 | Platform | ML-KEM | Used for |
 |---|---|---|
-| Windows 11 24H2 or later, or Windows Server 2025 | Yes | Sections 1 to 5 |
+| Windows 11 24H2 or later, or Windows Server 2025 | Yes | Sections 1 to 6 |
 | Linux with OpenSSL 3.5 or later (for example Ubuntu 26.04) | Yes | Section 2.8 (Unix permissions) |
-| Linux with OpenSSL 3.0 (for example stock Ubuntu 24.04, or WSL) | No | Section 6 |
-| macOS | No (.NET 10) | Section 6, optional |
+| Linux with OpenSSL 3.0 (for example stock Ubuntu 24.04, or WSL) | No | Section 7 |
+| macOS | No (.NET 10) | Section 7, optional |
 
 Check a machine with `openssl version` on Linux. On Windows, build 26100 or later is 24H2.
 
@@ -82,6 +82,26 @@ with different public keys give one file holding an RSA v2 session and a v3 sess
       Copy the day's `log*.txt` to `$SB\logs\mixed.log`. It holds two session headers
       (two `FF 42 32 50` markers).
 - [ ] **3.3** Restore the example key from the backup.
+- [ ] **3.4 A session over 8 KB:** write `$SB\logs\big.log`, an RSA session and then a hybrid
+      session, 200 lines each, so each is well over 8 KB. Run from the repo root:
+      ```powershell
+      $repo = (Get-Location).Path
+      @"
+      #:project $repo\src\Serilog.Sinks.File.Encrypt\Serilog.Sinks.File.Encrypt.csproj
+      using Serilog;
+      using Serilog.Sinks.File.Encrypt;
+
+      using var log = new LoggerConfiguration()
+          .WriteTo.File(args[1], hooks: new EncryptHooks(File.ReadAllText(args[0]), "console-key-2026"))
+          .CreateLogger();
+      for (int i = 1; i <= 200; i++)
+      {
+          log.Information("Line {Number} of the over-8 KB check", i);
+      }
+      "@ | Set-Content $SB\write-big.cs
+      dotnet run $SB\write-big.cs -- $SB\rsa\public_key.pem $SB\logs\big.log
+      dotnet run $SB\write-big.cs -- $SB\hybrid\public_key.pem $SB\logs\big.log
+      ```
 
 ## 4. `decrypt` with several keys
 
@@ -94,24 +114,37 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
       → exit 0; the output holds both runs' lines; the session table shows session 0 as
       `v2 | console-key-2026 | rsa` and session 1 as `v3 | console-key-2026 | ml-kem-768-p256`,
       both Sealed.
-- [ ] **4.2 One `--id` for all keys:** the same with a single `--id console-key-2026` → same
-      result.
-- [ ] **4.3 Only one key:** `-k $SB\rsa\private_key.pem --id console-key-2026` → exit 0, only
-      the RSA session decrypted, one failed header reported.
+- [ ] **4.2 One `--id` for all keys:** the same with a single `--id console-key-2026`, and
+      `--force` because 4.1 wrote the output → same result.
+- [ ] **4.3 Only one key:** `decrypt $SB\logs\mixed.log -k $SB\rsa\private_key.pem --id
+      console-key-2026 --force` → exit 0, only the RSA session decrypted, one failed header
+      reported.
 - [ ] **4.4 Id count mismatch:** two `-k` and three `--id` → exit 2 naming
       "2 key file(s) and 3 --id value(s)".
 - [ ] **4.5 Two RSA keys under one id:** `-k $SB\rsa\private_key.pem -k
       $SB\legacy-size\private_key.pem` with no `--id` → exit 2, "check the --id values".
 - [ ] **4.6 Each post-quantum key alone:** for `mlkem768` and `mlkem1024`, write a log with
       that key as in 3.1 and decrypt it with the matching private key → the table shows the
-      key's algorithm. A different post-quantum key → exit 4 (the header key check fails).
+      key's algorithm. A different post-quantum key, with `--force` to get past the output just
+      written → exit 4 (the header key check fails).
 - [ ] **4.7 Existing single-key lines:** `decrypt $SB\logs\mixed.log -k
       $SB\rsa\private_key.pem --id console-key-2026 -o $SB\out.log --force` and `--id ""`
       forms still parse.
+- [ ] **4.8 Unreadable session over 8 KB:** `serilog-encrypt decrypt $SB\logs\big.log -k
+      $SB\hybrid\private_key.pem --id console-key-2026` → exit 0; one failed header reported;
+      the hybrid session has 200 messages and the output holds lines 1 to 200.
+- [ ] **4.9 A second glob run skips earlier outputs** (an input with no extension):
+      ```powershell
+      New-Item -ItemType Directory -Force $SB\glob | Out-Null
+      Copy-Item $SB\logs\mixed.log $SB\glob\app
+      serilog-encrypt decrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026
+      serilog-encrypt decrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --force
+      ```
+      → both runs exit 0 and find 1 file; `$SB\glob` holds only `app` and `app.decrypted`.
 
 ## 5. `--json`
 
-- [ ] **5.1** Rerun 4.1 with `--json 2>$null | ConvertFrom-Json` → `schemaVersion` is `1`;
+- [ ] **5.1** Rerun 4.1 with `--force --json 2>$null | ConvertFrom-Json` → `schemaVersion` is `1`;
       `files[0].sessions[0].keyAlgorithm` is `rsa` and `sessions[1].keyAlgorithm` is
       `ml-kem-768-p256`; every other field is as in 6.0.0.
 
@@ -124,7 +157,7 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
       console-key-2026 --to $SB\hybrid\public_key.pem --to-id pq-2027` → exit 0;
       `$SB\logs\mixed.reencrypted.log` exists and `mixed.log` is byte-identical to before
       (`Get-FileHash`). The table shows both sessions with source seal `Sealed`, written as
-      `Sealed`.
+      `sealed` (the written-as column is lower case; `--json` says `Sealed`).
 - [ ] **6.2 Round trip:** `serilog-encrypt decrypt $SB\logs\mixed.reencrypted.log -k
       $SB\hybrid\private_key.pem --id pq-2027` → exit 0; both sessions are
       `v3 | pq-2027 | ml-kem-768-p256`, Sealed, and the text equals the decrypted `mixed.log`.
@@ -132,21 +165,35 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
       `--force` → exit 0. `-o $SB\logs\mixed.log --force` → exit 2, "never rewrites a log in
       place", input unchanged.
 - [ ] **6.4 Unsealed source:** copy `mixed.log` and cut its last 28 bytes (the seal) →
-      `reencrypt` exits 0 and the last session is written `Unsealed`.
+      `reencrypt` exits 0; the last session's source seal is `Unsealed` and it is written as
+      `unsealed` (`--json` says `Unsealed` for both).
 - [ ] **6.5 Damaged source:** copy `mixed.log` and cut 40 bytes from the end (the seal and part
       of the last frame) → exit 6, the damaged session is listed, no output file. Add
       `--allow-damaged` → exit 0, that session written unsealed.
-- [ ] **6.6 Missing key:** pass only the RSA key → exit 6, one failed header listed; with
-      `--allow-damaged` → exit 0 and only the RSA session written.
+- [ ] **6.6 Missing key:** pass only the RSA key, with `--force` because 6.1 wrote the output →
+      exit 6, one failed header listed; add `--allow-damaged` → exit 0 and only the RSA session
+      written.
 - [ ] **6.7 `--json`:** rerun 6.1 with `--force --json 2>$null | ConvertFrom-Json` →
       `schemaVersion` `1`, `targetAlgorithm` `ml-kem-768-p256`, each session with
       `sourceSealStatus` and `action`.
+- [ ] **6.8 Unreadable session over 8 KB:** `serilog-encrypt reencrypt $SB\logs\big.log -k
+      $SB\hybrid\private_key.pem --id console-key-2026 --to $SB\hybrid\public_key.pem --to-id
+      pq-2027 --allow-damaged` → exit 0, one failed header listed. `decrypt
+      $SB\logs\big.reencrypted.log -k $SB\hybrid\private_key.pem --id pq-2027` returns lines
+      1 to 200.
+- [ ] **6.9 A second glob run skips earlier outputs:** with the `$SB\glob` folder of 4.9:
+      ```powershell
+      serilog-encrypt reencrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --to $SB\hybrid\public_key.pem
+      serilog-encrypt reencrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --to $SB\hybrid\public_key.pem --force
+      ```
+      → both runs exit 0 and find 1 file; `$SB\glob` holds only `app`, `app.decrypted` and
+      `app.reencrypted`.
 
 ## 7. Platform without ML-KEM
 
 Run on Linux with OpenSSL 3.0 (stock Ubuntu 24.04 or WSL). Install the tool there from the
 artifacts, or publish it self-contained with
-`dotnet publish src/Serilog.Sinks.File.Encrypt.Cli -c Release -r linux-x64 --self-contained`.
+`dotnet publish src/Serilog.Sinks.File.Encrypt.Cli -c Release -f net10.0 -r linux-x64 --self-contained`.
 Copy `$SB\logs\mixed.log` and `$SB\rsa\private_key.pem` across.
 
 - [ ] **7.1** `serilog-encrypt generate -o ~/pq --algorithm ml-kem-768 --plaintext` → exit 1,
@@ -159,7 +206,7 @@ Copy `$SB\logs\mixed.log` and `$SB\rsa\private_key.pem` across.
       → exit 0; the RSA session decrypts; an error line reads "1 session(s) use
       ml-kem-768-p256 (key id 'console-key-2026'), which this platform cannot decrypt" with
       the platform requirement.
-- [ ] **7.5** The same with `--strict` → exit 1, the file fails with the same requirement.
+- [ ] **7.5** The same with `--strict --force` → exit 1, the file fails with the same requirement.
 - [ ] **7.6** Decrypt with a post-quantum private key copied from Windows → exit 1 naming the
       platform requirement.
 - [ ] **7.7** Copy `$SB\hybrid\public_key.pem` across and run `serilog-encrypt reencrypt

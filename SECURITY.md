@@ -6,6 +6,7 @@ We release security updates for the following versions:
 
 | Version | Supported          |
 |---------|--------------------|
+| 7.x.x   | :white_check_mark: |
 | 6.x.x   | :white_check_mark: |
 | 5.x.x   | :white_check_mark: |
 | 4.x.x   | :x:                |

@@ -162,7 +162,7 @@ The project includes a comprehensive `.editorconfig` file that defines code styl
 - **Nullable Reference Types**: Enabled globally
 - **Implicit Usings**: Enabled
 - **Indentation**: 4 spaces (no tabs)
-- **Line Endings**: CRLF (Windows-style)
+- **Line Endings**: your operating system's own in the working tree; git stores LF (`* text=auto` in `.gitattributes`)
 - **Namespace Declarations**: File-scoped (C# 10+)
 - **Using Directives**: Outside namespace, sorted with System first
 - **Naming Conventions**:
@@ -177,7 +177,7 @@ The project uses [CSharpier](https://csharpier.com/) for automatic code formatti
 
 - Print width: 100 characters
 - Tab width: 4 spaces
-- End of line: CRLF
+- End of line: `auto`, which keeps each file's own line endings
 
 **Automated formatting via Git Hooks:**
 
@@ -353,15 +353,22 @@ Closes #123
 ```
 serilog-sinks-file-encrypt/
 ├── src/
-│   ├── Serilog.Sinks.File.Encrypt/                   # Main library
+│   ├── Serilog.Sinks.File.Encrypt/                   # Sink hook that writes encrypted logs
+│   ├── Serilog.Sinks.File.Decrypt/                   # Decryption library
+│   ├── Serilog.Sinks.File.Encrypt.Core/              # Shared cryptographic primitives
 │   └── Serilog.Sinks.File.Encrypt.Cli/               # CLI tool
 ├── tests/
-│   ├── Serilog.Sinks.File.Encrypt.Tests/             # Library unit & integration tests
-│   └── Serilog.Sinks.File.Encrypt.Cli.Tests/         # CLI unit & integration tests
+│   ├── Serilog.Sinks.File.Encrypt.Tests/             # Sink tests
+│   ├── Serilog.Sinks.File.Decrypt.Tests/             # Decryption tests and frozen format fixtures
+│   ├── Serilog.Sinks.File.Encrypt.Cli.Tests/         # CLI tests
+│   └── Serilog.Sinks.File.Tests.Shared/              # Shared test helpers
 ├── examples/
 │   ├── Example.Console/                              # Console example
 │   ├── Example.WebApi/                               # ASP.NET Core Web API example
+│   ├── Example.FileBasedApp/                         # Mixed-version decryption
+│   ├── Example.PostQuantum/                          # Post-quantum file-based apps
 │   └── Example.Benchmarks/                           # Performance benchmarks
+├── docs/                                             # Format specification, guides, test plans
 ├── resources/
 │   └── nuget/                                        # NuGet package documentation
 ├── build.cs                                          # Cake build script

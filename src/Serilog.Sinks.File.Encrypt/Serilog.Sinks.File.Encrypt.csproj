@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>net10.0</TargetFrameworks>
     <IsPackable>true</IsPackable>
-    <Description>A Serilog File Sink hook that writes encrypted log events.</Description>
+    <Description>A Serilog File Sink hook that writes encrypted log events, with RSA or post-quantum (ML-KEM and hybrid) keys.</Description>
   </PropertyGroup>
 
   <ItemGroup>
