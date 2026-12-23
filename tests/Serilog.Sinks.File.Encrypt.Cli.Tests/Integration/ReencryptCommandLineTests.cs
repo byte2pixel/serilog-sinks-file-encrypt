@@ -30,6 +30,9 @@ public class ReencryptCommandLineTests
     ];
 
     private readonly MockFileSystem _fileSystem = new();
+
+    // What the command runs over: the mock file system, or a wrapper of it that fails a write.
+    private IFileSystem _commandFileSystem;
     private readonly (string Public, string Private) _rsa = CryptographicUtils.GenerateKeyPair(
         KeyAlgorithm.Rsa
     );
@@ -37,6 +40,7 @@ public class ReencryptCommandLineTests
     public ReencryptCommandLineTests()
     {
         _fileSystem.AddFile("rsa_private.pem", new MockFileData(_rsa.Private));
+        _commandFileSystem = _fileSystem;
     }
 
     [Fact]
@@ -321,9 +325,7 @@ public class ReencryptCommandLineTests
         );
 
         result.ExitCode.ShouldBe(ExitCodes.Damaged);
-        // The test console is 80 columns wide, so the cell wraps; drop the borders and join it.
-        string cells = Regex.Replace(result.Output.Replace("│", " "), @"\s+", " ");
-        cells.ShouldContain("Sealed sealed, not written");
+        Flatten(result.Output).ShouldContain("Sealed sealed, not written");
     }
 
     [Fact]
@@ -380,17 +382,25 @@ public class ReencryptCommandLineTests
         _fileSystem.File.ReadAllBytes("app.log").ShouldBe(source);
     }
 
-    [Fact]
-    public async Task GlobInput_LeavesOutEarlierReencryptedOutputs()
+    // The second row is Copilot's review: an input with no extension gets an output ending in the
+    // suffix, which a later glob must leave out too.
+    [Theory]
+    [InlineData("app.log", "old.reencrypted.log", "*.log")]
+    [InlineData("app", "old.reencrypted", "*")]
+    public async Task GlobInput_LeavesOutEarlierReencryptedOutputs(
+        string input,
+        string earlierOutput,
+        string pattern
+    )
     {
         AddRsaTargetKey();
         byte[] source = Session(EncryptionKey.FromPem(_rsa.Public), "", _lines, seal: true);
-        _fileSystem.AddFile(Path.Join("logs", "app.log"), new MockFileData(source));
-        _fileSystem.AddFile(Path.Join("logs", "old.reencrypted.log"), new MockFileData(source));
+        _fileSystem.AddFile(Path.Join("logs", input), new MockFileData(source));
+        _fileSystem.AddFile(Path.Join("logs", earlierOutput), new MockFileData(source));
 
         CommandAppResult result = await RunAsync(
             "reencrypt",
-            Path.Join("logs", "*.log"),
+            Path.Join("logs", pattern),
             "-k",
             "rsa_private.pem",
             "--to",
@@ -402,7 +412,7 @@ public class ReencryptCommandLineTests
         using JsonDocument report = JsonDocument.Parse(result.Output);
         JsonElement files = report.RootElement.GetProperty("files");
         files.GetArrayLength().ShouldBe(1);
-        files[0].GetProperty("input").GetString().ShouldEndWith("app.log");
+        files[0].GetProperty("input").GetString().ShouldEndWith(Path.Join("logs", input));
     }
 
     [Fact]
@@ -436,6 +446,273 @@ public class ReencryptCommandLineTests
         _fileSystem.File.Exists("app.reencrypted.log").ShouldBeFalse();
     }
 
+    // Copilot's review: a malformed old key or a wrong passphrase ended in an unhandled exception
+    // instead of the documented runtime-failure exit code.
+    [Fact]
+    public async Task UnreadableOldPrivateKey_ExitsRuntimeFailureAndWritesNothing()
+    {
+        AddRsaTargetKey();
+        _fileSystem.AddFile(
+            "broken_private.pem",
+            new MockFileData("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n")
+        );
+        _fileSystem.AddFile(
+            "app.log",
+            new MockFileData(Session(EncryptionKey.FromPem(_rsa.Public), "", _lines, seal: true))
+        );
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            "app.log",
+            "-k",
+            "broken_private.pem",
+            "--to",
+            "target_public.pem"
+        );
+
+        result.ExitCode.ShouldBe(ExitCodes.RuntimeFailure);
+        Flatten(result.Output).ShouldContain("the passphrase is right");
+        _fileSystem.AllFiles.ShouldNotContain(f => f.Contains(".reencrypted"));
+    }
+
+    // Copilot's review: a session header cut off by the end of the file passed as a clean end, so
+    // the file was written as a success.
+    [Fact]
+    public async Task HeaderCutOffAtTheEnd_IsRefusedAndListedUnlessAllowed()
+    {
+        string targetPrivate = AddRsaTargetKey();
+        EncryptionKey rsa = EncryptionKey.FromPem(_rsa.Public);
+        byte[] intact = Session(rsa, "", _lines, seal: true);
+        // The marker (8 bytes), the version byte and part of the key id: a writer stopped mid-header.
+        byte[] cutOff = Session(rsa, "", ["never finished\n"], seal: true)[..20];
+        _fileSystem.AddFile("app.log", new MockFileData([.. intact, .. cutOff]));
+        string[] args =
+        [
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "target_public.pem",
+            "--json",
+        ];
+
+        CommandAppResult refused = await RunAsync(args);
+
+        refused.ExitCode.ShouldBe(ExitCodes.Damaged);
+        _fileSystem.AllFiles.ShouldNotContain(f => f.Contains(".reencrypted."));
+        using (JsonDocument report = JsonDocument.Parse(refused.Output))
+        {
+            JsonElement failedHeaders = report
+                .RootElement.GetProperty("files")[0]
+                .GetProperty("failedHeaders");
+            failedHeaders.GetArrayLength().ShouldBe(1);
+            failedHeaders[0].GetProperty("position").GetInt64().ShouldBe(intact.Length);
+        }
+
+        CommandAppResult allowed = await RunAsync([.. args, "--allow-damaged"]);
+
+        allowed.ExitCode.ShouldBe(ExitCodes.Success);
+        DecryptionResult output = DecryptOutput(
+            "app.reencrypted.log",
+            targetPrivate,
+            out string text
+        );
+        text.ShouldBe(string.Concat(_lines));
+        output.Sessions.Select(s => s.SealStatus).ShouldBe([SealStatus.Sealed]);
+    }
+
+    [Fact]
+    public async Task WriteFailingPartwayThroughAFile_ExitsRuntimeFailureAndLeavesNoOutput()
+    {
+        AddRsaTargetKey();
+        EncryptionKey rsa = EncryptionKey.FromPem(_rsa.Public);
+        _fileSystem.AddFile(
+            "app.log",
+            new MockFileData([
+                .. Session(rsa, "", ["first session\n"], seal: true),
+                .. Session(rsa, "", ["second session\n"], seal: true),
+            ])
+        );
+        _commandFileSystem = new DiskFullOnSecondSession(_fileSystem);
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "target_public.pem",
+            "--json"
+        );
+
+        result.ExitCode.ShouldBe(ExitCodes.RuntimeFailure);
+        _fileSystem.AllFiles.ShouldNotContain(f => f.Contains(".reencrypted"));
+        using JsonDocument report = JsonDocument.Parse(result.Output);
+        JsonElement file = report.RootElement.GetProperty("files")[0];
+        file.GetProperty("outcome").GetString().ShouldBe("Failed");
+        file.GetProperty("error").GetString().ShouldBe(DiskFullOnSecondSession.Message);
+    }
+
+    // Each row adds a file whose outcome outranks the ones before it, in the documented order
+    // 1 (failed) > 2 (refused) > 6 (damaged) > 4 (nothing decrypted) > 0.
+    [Theory]
+    [InlineData("ok,wrong-key", ExitCodes.NothingDecrypted)]
+    [InlineData("ok,wrong-key,damaged", ExitCodes.Damaged)]
+    [InlineData("ok,wrong-key,damaged,refused", ExitCodes.UsageError)]
+    [InlineData("ok,wrong-key,damaged,refused,failed", ExitCodes.RuntimeFailure)]
+    public async Task GlobOverMixedOutcomes_ExitsWithTheHighestRankingOutcome(
+        string outcomes,
+        int exitCode
+    )
+    {
+        AddRsaTargetKey();
+        EncryptionKey rsa = EncryptionKey.FromPem(_rsa.Public);
+        (string otherPublic, _) = CryptographicUtils.GenerateKeyPair(KeyAlgorithm.Rsa);
+        byte[] intact = Session(rsa, "", _lines, seal: true);
+        foreach (string outcome in outcomes.Split(','))
+        {
+            byte[] source = outcome switch
+            {
+                "wrong-key" => Session(EncryptionKey.FromPem(otherPublic), "", _lines, seal: true),
+                "damaged" => DamagedLog("duplicate-seal"),
+                "failed" => [.. intact, .. intact],
+                _ => intact,
+            };
+            _fileSystem.AddFile(Path.Join("logs", $"{outcome}.log"), new MockFileData(source));
+        }
+
+        if (outcomes.Contains("refused"))
+        {
+            _fileSystem.AddFile(
+                Path.Join("logs", "refused.reencrypted.log"),
+                new MockFileData("earlier output")
+            );
+        }
+
+        // Only the two-session file opens its output a second time, so only it fails.
+        _commandFileSystem = new DiskFullOnSecondSession(_fileSystem);
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            Path.Join("logs", "*.log"),
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "target_public.pem"
+        );
+
+        result.ExitCode.ShouldBe(exitCode);
+    }
+
+    [Fact]
+    public async Task NewKeyIdTooLongForTheHeader_ExitsUsageErrorAndWritesNothing()
+    {
+        AddRsaTargetKey();
+        int maxKeyIdLength = EncryptionKey
+            .FromPem(_fileSystem.File.ReadAllText("target_public.pem"))
+            .MaxKeyIdLength;
+        _fileSystem.AddFile(
+            "app.log",
+            new MockFileData(Session(EncryptionKey.FromPem(_rsa.Public), "", _lines, seal: true))
+        );
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "target_public.pem",
+            "--to-id",
+            new string('k', maxKeyIdLength + 1)
+        );
+
+        result.ExitCode.ShouldBe(ExitCodes.UsageError);
+        Flatten(result.Output).ShouldContain($"--to-id is longer than the {maxKeyIdLength}");
+        _fileSystem.AllFiles.ShouldNotContain(f => f.Contains(".reencrypted"));
+    }
+
+    [Fact]
+    public async Task TwoRsaKeysUnderOneId_ExitsUsageErrorWithThePairingHint()
+    {
+        AddRsaTargetKey();
+        (_, string secondPrivate) = CryptographicUtils.GenerateKeyPair(KeyAlgorithm.Rsa);
+        _fileSystem.AddFile("second_private.pem", new MockFileData(secondPrivate));
+        _fileSystem.AddFile(
+            "app.log",
+            new MockFileData(Session(EncryptionKey.FromPem(_rsa.Public), "A", _lines, seal: true))
+        );
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--id",
+            "A",
+            "-k",
+            "second_private.pem",
+            "--id",
+            "A",
+            "--to",
+            "target_public.pem"
+        );
+
+        result.ExitCode.ShouldBe(ExitCodes.UsageError);
+        Flatten(result.Output).ShouldContain("check the --id values");
+        _fileSystem.AllFiles.ShouldNotContain(f => f.Contains(".reencrypted"));
+    }
+
+    // LogWriter writes nothing for an empty message, so a source session of only an empty frame
+    // must not open an output session that never gets a header.
+    [Fact]
+    public async Task SourceSessionOfOnlyAnEmptyFrame_IsSkippedAndTheRestRoundTrips()
+    {
+        string targetPrivate = AddRsaTargetKey();
+        using MemoryStream v1 = new();
+        using (RSA publicRsa = RSA.Create())
+        {
+            publicRsa.ImportFromPem(_rsa.Public);
+            V1TestStreamBuilder.WriteSession(v1, publicRsa, "", [""]);
+        }
+
+        _fileSystem.AddFile(
+            "app.log",
+            new MockFileData([
+                .. v1.ToArray(),
+                .. Session(EncryptionKey.FromPem(_rsa.Public), "", _lines, seal: true),
+            ])
+        );
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "target_public.pem",
+            "--json"
+        );
+
+        result.ExitCode.ShouldBe(ExitCodes.Success);
+        using JsonDocument report = JsonDocument.Parse(result.Output);
+        report
+            .RootElement.GetProperty("files")[0]
+            .GetProperty("sessions")
+            .EnumerateArray()
+            .Select(s => s.GetProperty("action").GetString())
+            .ShouldBe(["Empty", "Sealed"]);
+        DecryptionResult output = DecryptOutput(
+            "app.reencrypted.log",
+            targetPrivate,
+            out string text
+        );
+        text.ShouldBe(string.Concat(_lines));
+        output.Sessions.Select(s => s.SealStatus).ShouldBe([SealStatus.Sealed]);
+        output.FailedHeaders.ShouldBe(0);
+    }
+
     private Task<CommandAppResult> RunAsync(params string[] args) => RunAsync(null, args);
 
     /// <summary>
@@ -453,7 +730,7 @@ public class ReencryptCommandLineTests
             services.AddSingleton(algorithmSupport);
         }
 
-        services.AddCliServices(_fileSystem);
+        services.AddCliServices(_commandFileSystem);
         using TestConsole console = new();
         CommandAppTester tester = new(
             new TypeRegistrar(services),
@@ -462,6 +739,57 @@ public class ReencryptCommandLineTests
         );
         tester.Configure(CommandAppConfiguration.GetConfiguration());
         return await tester.RunAsync(args, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// The test console is 80 columns wide, so table cells and long lines wrap; this drops the
+    /// table borders and joins the words back into one line.
+    /// </summary>
+    private static string Flatten(string output) =>
+        Regex.Replace(output.Replace("│", " "), @"\s+", " ");
+
+    /// <summary>
+    /// The mock file system, except that the second time one temporary output is opened to append a
+    /// session, the open fails as a full disk would.
+    /// </summary>
+    private sealed class DiskFullOnSecondSession(MockFileSystem inner) : IFileSystem
+    {
+        public const string Message = "There is not enough space on the disk.";
+
+        public IFile File { get; } = new DiskFullFile(inner);
+        public IDirectory Directory => inner.Directory;
+        public IFileInfoFactory FileInfo => inner.FileInfo;
+        public IFileStreamFactory FileStream => inner.FileStream;
+        public IPath Path => inner.Path;
+        public IDirectoryInfoFactory DirectoryInfo => inner.DirectoryInfo;
+        public IDriveInfoFactory DriveInfo => inner.DriveInfo;
+        public IFileSystemWatcherFactory FileSystemWatcher => inner.FileSystemWatcher;
+        public IFileVersionInfoFactory FileVersionInfo => inner.FileVersionInfo;
+
+        private sealed class DiskFullFile(MockFileSystem fileSystem) : MockFile(fileSystem)
+        {
+            private readonly Dictionary<string, int> _appends = [];
+
+            public override FileSystemStream Open(
+                string path,
+                FileMode mode,
+                FileAccess access,
+                FileShare share
+            )
+            {
+                if (mode == FileMode.Append && path.EndsWith(".tmp", StringComparison.Ordinal))
+                {
+                    int appends = _appends.GetValueOrDefault(path) + 1;
+                    _appends[path] = appends;
+                    if (appends == 2)
+                    {
+                        throw new IOException(Message);
+                    }
+                }
+
+                return base.Open(path, mode, access, share);
+            }
+        }
     }
 
     private (string Public, string Private) AddTargetKey(KeyAlgorithm algorithm)

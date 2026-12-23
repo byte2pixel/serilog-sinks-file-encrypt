@@ -321,6 +321,8 @@ public sealed class ReencryptCommand(
     /// <summary>
     /// Resolves the input to files. A glob pattern leaves out earlier re-encrypted outputs, as
     /// decrypt leaves out its own, so a second run over <c>*.log</c> does not re-encrypt them again.
+    /// An input with no extension gets an output that ends in the suffix (<c>app</c> →
+    /// <c>app.reencrypted</c>), so a name ending in it is an output too.
     /// </summary>
     private List<string> ResolveInputFiles(string inputPath)
     {
@@ -333,10 +335,11 @@ public sealed class ReencryptCommand(
         return
         [
             .. files.Where(file =>
-                !fileSystem
-                    .Path.GetFileName(file)
-                    .Contains($".{OutputSuffix}.", StringComparison.OrdinalIgnoreCase)
-            ),
+            {
+                string name = fileSystem.Path.GetFileName(file);
+                return !name.Contains($".{OutputSuffix}.", StringComparison.OrdinalIgnoreCase)
+                    && !name.EndsWith($".{OutputSuffix}", StringComparison.OrdinalIgnoreCase);
+            }),
         ];
     }
 
