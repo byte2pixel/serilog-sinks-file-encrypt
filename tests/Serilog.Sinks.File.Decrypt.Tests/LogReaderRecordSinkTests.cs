@@ -70,6 +70,29 @@ public sealed class LogReaderRecordSinkTests : EncryptionTestBase
         result.FailedHeaders.ShouldBe(1);
     }
 
+    // The captain's choice on the review of the re-encryption pull request: strict mode fails a
+    // header cut off by the end of the file instead of passing it as a clean end.
+    [Fact]
+    public async Task DecryptToSinkAsync_InThrowExceptionMode_FailsOnAHeaderCutOffByTheEndOfTheFile()
+    {
+        MemoryStream input = await CreateEncryptedStreamAsync(["kept\n"]);
+        long cutSessionOffset = input.Length;
+        input = await CreateAppendedMemoryStream(input, "cut off\n");
+        MemoryStream truncated = new(input.ToArray()[..(int)(cutSessionOffset + 20)]);
+        DecryptionOptions strict = new()
+        {
+            KeyProvider = DecryptOptions.KeyProvider,
+            ErrorHandlingMode = ErrorHandlingMode.ThrowException,
+        };
+
+        using LogReader reader = new(truncated, strict);
+        CryptographicException ex = await Should.ThrowAsync<CryptographicException>(() =>
+            reader.DecryptToSinkAsync(new RecordingSink(), TestContext.Current.CancellationToken)
+        );
+
+        ex.Message.ShouldContain($"position {cutSessionOffset} is cut off");
+    }
+
     private sealed class RecordingSink : IDecryptedRecordSink
     {
         public List<string> Records { get; } = [];

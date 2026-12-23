@@ -569,11 +569,6 @@ public sealed class LogReader : IDisposable
                 await ReadMarkerAndHeaderAsync(cancellationToken);
                 _state = ReaderState.ReadingMessages;
             }
-            catch (EndOfStreamException ex)
-            {
-                _logger?.Error(ex, "End of stream reached while reading header");
-                _state = ReaderState.Completed;
-            }
             catch (InvalidDataException ex)
                 when (_options.ErrorHandlingMode != ErrorHandlingMode.ThrowException)
             {
@@ -665,8 +660,7 @@ public sealed class LogReader : IDisposable
                         or InvalidDataException
                         or NotSupportedException
                         or InvalidOperationException
-                        // A header cut off by the end of the stream is damage, not a clean end:
-                        // the header loop would otherwise end the file without recording it.
+                        // A header cut off by the end of the stream is damage, not a clean end.
                         or EndOfStreamException
                 )
             )
@@ -676,6 +670,15 @@ public sealed class LogReader : IDisposable
             _nextSyncPosition++;
             throw new CryptographicException(
                 $"Failed to process session at position {_input.Position}: {ex.Message}",
+                ex
+            );
+        }
+        catch (EndOfStreamException ex)
+        {
+            // ThrowException mode: fail the file as for any other bad header, rather than letting
+            // a cut-off header pass as the end of a complete file.
+            throw new CryptographicException(
+                $"The session header at position {_nextSyncPosition} is cut off by the end of the file.",
                 ex
             );
         }

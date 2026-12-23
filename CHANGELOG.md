@@ -49,7 +49,7 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 
 ### Fixed
 
-- With `ErrorHandlingMode.Skip`, a session header cut off by the end of the file now counts in `FailedHeaders` instead of being taken for a clean end of the file. `serilog-encrypt decrypt` warns about it, and `reencrypt` refuses the file as damaged unless `--allow-damaged` is given.
+- A session header cut off by the end of the file is no longer taken for a clean end of the file. With `ErrorHandlingMode.Skip` it counts in `FailedHeaders`: `serilog-encrypt decrypt` warns about it, and `reencrypt` refuses the file as damaged unless `--allow-damaged` is given. With `ErrorHandlingMode.ThrowException` the reader throws a `CryptographicException`, so `decrypt --strict` exits `1`.
 
 ### Format versions
 
