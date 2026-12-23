@@ -131,26 +131,9 @@ public sealed class ReencryptCommand(
             );
         }
 
-        if (settings.ValidateKeyFiles(fileSystem) is { } keyError)
-        {
-            return keyError;
-        }
-
-        if (fileSystem.Directory.Exists(settings.InputPath))
-        {
-            return ValidationResult.Error(
-                "✗ Error: Input path cannot be a directory. Please specify a file or add a pattern (<PATH>\\*.log) to select files within the directory."
-            );
-        }
-
-        if (!fileSystem.File.Exists(settings.InputPath) && !IsGlob(settings.InputPath))
-        {
-            return ValidationResult.Error(
-                $"✗ Error: Input path '{settings.InputPath}' is not a valid file or directory with pattern."
-            );
-        }
-
-        return ValidationResult.Success();
+        return settings.ValidateKeyFiles(fileSystem)
+            ?? FileCommandRules.ValidateInputPath(fileSystem, settings.InputPath)
+            ?? ValidationResult.Success();
     }
 
     /// <summary>
@@ -237,7 +220,7 @@ public sealed class ReencryptCommand(
                     options,
                     cancellationToken
                 );
-                ReportUnsupportedSessions(kemKeyProvider);
+                FileCommandRules.ReportUnsupportedSessions(writer, inputFile, kemKeyProvider, null);
                 reports.Add(report);
             }
 
@@ -342,7 +325,7 @@ public sealed class ReencryptCommand(
     private List<string> ResolveInputFiles(string inputPath)
     {
         IReadOnlyList<string> files = inputResolver.ResolveFiles(inputPath);
-        if (!IsGlob(inputPath))
+        if (!FileCommandRules.IsGlob(inputPath))
         {
             return [.. files];
         }
@@ -395,28 +378,21 @@ public sealed class ReencryptCommand(
             return EmptyReport(inputFile, ReencryptOutcome.Refused, InPlace);
         }
 
-        if (fileSystem.File.Exists(outputFile))
+        if (
+            FileCommandRules.RefuseExistingOutput(
+                fileSystem,
+                writer,
+                outputFile,
+                settings.Force,
+                null
+            ) is
+            { } refusal
+        )
         {
-            if (!settings.Force)
-            {
-                writer.Warning(
-                    $"[yellow]⚠ Refused:[/] {outputFile} already exists (use --force to overwrite)"
-                );
-                return EmptyReport(
-                    inputFile,
-                    ReencryptOutcome.Refused,
-                    "Output file already exists (use --force to overwrite)."
-                );
-            }
-
-            writer.Info($"[dim]{outputFile} will be overwritten.[/]");
+            return EmptyReport(inputFile, ReencryptOutcome.Refused, refusal);
         }
 
-        string? outputDir = fileSystem.Path.GetDirectoryName(outputFile);
-        if (!string.IsNullOrEmpty(outputDir) && !fileSystem.Directory.Exists(outputDir))
-        {
-            fileSystem.Directory.CreateDirectory(outputDir);
-        }
+        FileCommandRules.EnsureOutputDirectory(fileSystem, outputFile);
 
         // Sessions are written to a temporary file beside the output and moved into place only when
         // the whole file passes, so a refused or failed file never leaves a partial output.
@@ -502,7 +478,9 @@ public sealed class ReencryptCommand(
         ReencryptOutcome outcome;
         string? output = null;
         string? error = null;
-        if (result.NothingDecrypted || !sink.WroteAnySession)
+        // The order matters: a file whose every header failed is a wrong key, not damage, while a
+        // session that opened and then failed on its first frame is damage, though it wrote nothing.
+        if (result.NothingDecrypted)
         {
             outcome = ReencryptOutcome.NothingDecrypted;
             error =
@@ -515,6 +493,12 @@ public sealed class ReencryptCommand(
             error =
                 "The file holds damaged sessions or undecryptable bytes; nothing was written. Use --allow-damaged to write them unsealed.";
             writer.Error($"[red]✗ Refused:[/] {inputFile} — {error}");
+        }
+        else if (!sink.WroteAnySession)
+        {
+            outcome = ReencryptOutcome.NothingDecrypted;
+            error = "No message could be decrypted, so there was nothing to write.";
+            writer.Warning($"[yellow]⚠ Nothing re-encrypted:[/] {inputFile} — {error}");
         }
         else
         {
@@ -641,26 +625,6 @@ public sealed class ReencryptCommand(
         writer.Info(table);
     }
 
-    /// <summary>
-    /// Names the v3 sessions this platform could not decrypt, which the reader only counts as failed headers.
-    /// </summary>
-    private void ReportUnsupportedSessions(PlatformCheckingKemKeyProvider kemKeyProvider)
-    {
-        foreach (
-            IGrouping<
-                (KeyAlgorithm Algorithm, string KeyId),
-                (string KeyId, KeyAlgorithm Algorithm)
-            > group in kemKeyProvider
-                .TakeUnsupported()
-                .GroupBy(session => (session.Algorithm, session.KeyId))
-        )
-        {
-            writer.Error(
-                $"[red]✗ {group.Count()} session(s) use {KeyAlgorithmNames.ToName(group.Key.Algorithm)} (key id '{group.Key.KeyId}'), which this platform cannot decrypt.[/] {KeyAlgorithmNames.PlatformRequirement}"
-            );
-        }
-    }
-
     private static ReencryptFileReport EmptyReport(
         string inputFile,
         ReencryptOutcome outcome,
@@ -707,6 +671,4 @@ public sealed class ReencryptCommand(
         }
         return ExitCodes.Success;
     }
-
-    private static bool IsGlob(string path) => path.Contains('*') || path.Contains('?');
 }

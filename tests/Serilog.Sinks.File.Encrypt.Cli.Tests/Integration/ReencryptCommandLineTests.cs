@@ -164,6 +164,8 @@ public class ReencryptCommandLineTests
     [Theory]
     [InlineData("tail-frame-removed", "SealCountMismatch")]
     [InlineData("duplicate-seal", "SealInvalid")]
+    [InlineData("partial-last-frame", "Unsealed")]
+    [InlineData("first-frame-corrupted", "Unsealed")]
     public async Task DamagedSession_IsRefusedAndNothingIsWritten(string damage, string status)
     {
         AddRsaTargetKey();
@@ -194,6 +196,7 @@ public class ReencryptCommandLineTests
     [Theory]
     [InlineData("tail-frame-removed", 2)]
     [InlineData("duplicate-seal", 3)]
+    [InlineData("partial-last-frame", 2)]
     public async Task DamagedSession_WithAllowDamaged_IsWrittenUnsealed(string damage, int messages)
     {
         string targetPrivate = AddRsaTargetKey();
@@ -218,6 +221,38 @@ public class ReencryptCommandLineTests
         text.ShouldBe(string.Concat(_lines[..messages]));
         output.Sessions.Count.ShouldBe(1);
         output.Sessions[0].SealStatus.ShouldBe(SealStatus.Unsealed);
+    }
+
+    // Exit 4, not 6: a file whose every header fails is the wrong key, which the documented exit
+    // codes keep apart from damage even though the reader counts the failed headers.
+    [Fact]
+    public async Task LogUnderAnotherKey_ExitsNothingDecryptedAndWritesNothing()
+    {
+        AddRsaTargetKey();
+        (string otherPublic, _) = CryptographicUtils.GenerateKeyPair(KeyAlgorithm.Rsa);
+        _fileSystem.AddFile(
+            "app.log",
+            new MockFileData(Session(EncryptionKey.FromPem(otherPublic), "", _lines, seal: true))
+        );
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "target_public.pem",
+            "--json"
+        );
+
+        result.ExitCode.ShouldBe(ExitCodes.NothingDecrypted);
+        _fileSystem.AllFiles.ShouldNotContain(f => f.Contains(".reencrypted."));
+        using JsonDocument report = JsonDocument.Parse(result.Output);
+        report
+            .RootElement.GetProperty("files")[0]
+            .GetProperty("outcome")
+            .GetString()
+            .ShouldBe("NothingDecrypted");
     }
 
     [Fact]
@@ -435,7 +470,9 @@ public class ReencryptCommandLineTests
 
     /// <summary>
     /// A sealed RSA session of <see cref="_lines"/> with its last frame cut out (the seal then counts
-    /// one frame too many) or with its seal written twice (the reader rejects the second seal).
+    /// one frame too many), with its seal written twice (the reader rejects the second seal), cut
+    /// inside its last frame as a crash mid-write leaves it, or with one byte of its first frame's
+    /// authentication tag flipped, so its header decrypts and no frame does.
     /// </summary>
     private byte[] DamagedLog(string damage)
     {
@@ -451,8 +488,24 @@ public class ReencryptCommandLineTests
                 .. sealedLog[sealOffset..],
             ],
             "duplicate-seal" => [.. sealedLog, .. sealedLog[sealOffset..]],
+            "partial-last-frame" => sealedLog[..(sealOffset - 5)],
+            "first-frame-corrupted" => FlipByte(
+                sealedLog,
+                sealOffset
+                    - _lines.Sum(line => FrameOverhead + Encoding.UTF8.GetByteCount(line))
+                    + FrameOverhead
+                    + Encoding.UTF8.GetByteCount(_lines[0])
+                    - 1
+            ),
             _ => throw new ArgumentOutOfRangeException(nameof(damage)),
         };
+    }
+
+    private static byte[] FlipByte(byte[] bytes, int offset)
+    {
+        byte[] copy = [.. bytes];
+        copy[offset] ^= 0x01;
+        return copy;
     }
 
     private DecryptionResult DecryptOutput(string path, string privateKey, out string text)

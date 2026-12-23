@@ -108,44 +108,19 @@ public sealed class DecryptCommand(
         public string? AuditLogPath { get; init; }
     }
 
-    private bool IsFile { get; set; }
-    private bool IsGlobPattern { get; set; }
-    private bool IsValidInput => IsFile || IsGlobPattern;
-
     private ILogger? _logger;
 
     /// <inheritdoc />
     public override ValidationResult Validate(CommandContext context, Settings settings)
     {
-        // Validate inputs
         if (string.IsNullOrWhiteSpace(settings.InputPath))
         {
             return ValidationResult.Error("✗ Error: Input path is required.");
         }
 
-        if (settings.ValidateKeyFiles(fileSystem) is { } keyError)
-        {
-            return keyError;
-        }
-
-        if (fileSystem.Directory.Exists(settings.InputPath))
-        {
-            return ValidationResult.Error(
-                "✗ Error: Input path cannot be a directory. Please specify a file or add a pattern (<PATH>\\*.log) to select files within the directory."
-            );
-        }
-
-        // Check if settings.InputPath is a valid file or directory with pattern
-        IsFile = fileSystem.File.Exists(settings.InputPath);
-        IsGlobPattern = settings.InputPath.Contains('*') || settings.InputPath.Contains('?');
-        if (!IsValidInput)
-        {
-            return ValidationResult.Error(
-                $"✗ Error: Input path '{settings.InputPath}' is not a valid file or directory with pattern."
-            );
-        }
-
-        return ValidationResult.Success();
+        return settings.ValidateKeyFiles(fileSystem)
+            ?? FileCommandRules.ValidateInputPath(fileSystem, settings.InputPath)
+            ?? ValidationResult.Success();
     }
 
     /// <summary>
@@ -337,29 +312,19 @@ public sealed class DecryptCommand(
                 continue;
             }
 
-            if (fileSystem.File.Exists(outputFile))
+            if (
+                FileCommandRules.RefuseExistingOutput(
+                    fileSystem,
+                    writer,
+                    outputFile,
+                    settings.Force,
+                    _logger
+                ) is
+                { } refusal
+            )
             {
-                if (!settings.Force)
-                {
-                    writer.Warning(
-                        $"[yellow]⚠ Refused:[/] {outputFile} already exists (use --force to overwrite)"
-                    );
-                    _logger?.Warning(
-                        "Refused to overwrite existing output {OutputFile} without --force.",
-                        outputFile
-                    );
-                    reports.Add(
-                        EmptyReport(
-                            inputFile,
-                            outputFile,
-                            FileOutcome.Refused,
-                            "Output file already exists (use --force to overwrite)."
-                        )
-                    );
-                    continue;
-                }
-
-                writer.Info($"[dim]{outputFile} will be overwritten.[/]");
+                reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Refused, refusal));
+                continue;
             }
 
             // A file that failed partway leaves its refused sessions recorded; drop them so they
@@ -370,11 +335,7 @@ public sealed class DecryptCommand(
             {
                 writer.Info($"[cyan]⧗ Decrypting:[/] {inputFile}");
 
-                string? outputDir = fileSystem.Path.GetDirectoryName(outputFile);
-                if (!string.IsNullOrEmpty(outputDir) && !fileSystem.Directory.Exists(outputDir))
-                {
-                    fileSystem.Directory.CreateDirectory(outputDir);
-                }
+                FileCommandRules.EnsureOutputDirectory(fileSystem, outputFile);
 
                 // Perform the decryption using streaming API
                 DecryptionResult result;
@@ -390,7 +351,12 @@ public sealed class DecryptCommand(
                     );
                 }
 
-                ReportUnsupportedSessions(inputFile, kemKeyProvider);
+                FileCommandRules.ReportUnsupportedSessions(
+                    writer,
+                    inputFile,
+                    kemKeyProvider,
+                    _logger
+                );
 
                 if (result.NothingDecrypted)
                 {
@@ -450,38 +416,6 @@ public sealed class DecryptCommand(
         }
 
         return reports;
-    }
-
-    /// <summary>
-    /// Names the ML-KEM sessions of <paramref name="inputFile"/> that this platform could not
-    /// decrypt, which the reader itself only counts as failed headers.
-    /// </summary>
-    private void ReportUnsupportedSessions(
-        string inputFile,
-        PlatformCheckingKemKeyProvider kemKeyProvider
-    )
-    {
-        foreach (
-            IGrouping<
-                (KeyAlgorithm Algorithm, string KeyId),
-                (string KeyId, KeyAlgorithm Algorithm)
-            > group in kemKeyProvider
-                .TakeUnsupported()
-                .GroupBy(session => (session.Algorithm, session.KeyId))
-        )
-        {
-            string algorithm = KeyAlgorithmNames.ToName(group.Key.Algorithm);
-            writer.Error(
-                $"[red]✗ {group.Count()} session(s) use {algorithm} (key id '{group.Key.KeyId}'), which this platform cannot decrypt.[/] {KeyAlgorithmNames.PlatformRequirement}"
-            );
-            _logger?.Error(
-                "{InputFile}: {Count} {Algorithm} session(s) under key id {KeyId} skipped: this platform has no ML-KEM support.",
-                inputFile,
-                group.Count(),
-                algorithm,
-                group.Key.KeyId
-            );
-        }
     }
 
     private static FileReport MapReport(

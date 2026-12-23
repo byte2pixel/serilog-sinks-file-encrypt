@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Serilog.Sinks.File.Encrypt.Cli;
 
 /// <summary>
-/// The outcome of one input file in a reencrypt run. Serialized as camelCase strings in --json output.
+/// The outcome of one input file in a reencrypt run. Serialized by member name, such as "Damaged", in --json output.
 /// </summary>
 public enum ReencryptOutcome
 {
@@ -30,7 +30,7 @@ public enum ReencryptOutcome
 }
 
 /// <summary>
-/// What reencrypt wrote for one source session. Serialized as camelCase strings in --json output.
+/// What reencrypt wrote for one source session. Serialized by member name, such as "Sealed", in --json output.
 /// </summary>
 public enum SessionAction
 {
@@ -144,7 +144,7 @@ public sealed record ReencryptRunReport(
 
 /// <summary>
 /// Source-generated JSON context for the reencrypt --json report, with the decrypt report's
-/// conventions: camelCase, indented, enums as camelCase strings, nulls omitted.
+/// conventions: camelCase property names, indented, enums as their member names, nulls omitted.
 /// </summary>
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
