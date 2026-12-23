@@ -1,9 +1,7 @@
 using System.IO.Abstractions;
-using System.Security.Cryptography;
 using Serilog.Sinks.File.Decrypt;
 using Serilog.Sinks.File.Encrypt.Cli.Commands;
 using Serilog.Sinks.File.Encrypt.Cli.Infrastructure;
-using Spectre.Console;
 
 namespace Serilog.Sinks.File.Encrypt.Cli;
 
@@ -86,8 +84,7 @@ internal static class PrivateKeyLoader
     /// <param name="keys">The keys <see cref="ReadAsync"/> returned.</param>
     /// <param name="writer">Where the failure is written.</param>
     /// <param name="exitCode">On failure, <see cref="ExitCodes.RuntimeFailure"/> for a key this
-    /// platform cannot load, a malformed key or a wrong passphrase, or
-    /// <see cref="ExitCodes.UsageError"/> for keys the --id values pair wrongly.</param>
+    /// platform cannot load, or <see cref="ExitCodes.UsageError"/> for keys the --id values pair wrongly.</param>
     /// <returns>The provider, which the caller disposes, or <c>null</c> on failure.</returns>
     internal static LocalKeyProvider? CreateProvider(
         LoadedPrivateKeys keys,
@@ -114,14 +111,6 @@ internal static class PrivateKeyLoader
                 $"[yellow]Each key id holds at most one RSA key and one ML-KEM or hybrid key; check the --id values.[/]"
             );
             exitCode = ExitCodes.UsageError;
-        }
-        catch (CryptographicException ex)
-        {
-            writer.Error($"[red]✗ {Markup.Escape(ex.Message)}[/]");
-            writer.Warning(
-                $"[yellow]Check that each --key file is a private key and that the passphrase is right.[/]"
-            );
-            exitCode = ExitCodes.RuntimeFailure;
         }
 
         return null;

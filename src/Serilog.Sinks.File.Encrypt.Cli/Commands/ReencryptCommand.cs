@@ -189,14 +189,24 @@ public sealed class ReencryptCommand(
 
             writer.Info($"[blue]Found {files.Count} file(s) to re-encrypt[/]");
 
-            LocalKeyProvider? keyProvider = PrivateKeyLoader.CreateProvider(
-                keys,
-                writer,
-                out int keyExitCode
-            );
-            if (keyProvider is null)
+            LocalKeyProvider? keyProvider;
+            try
             {
-                return keyExitCode;
+                keyProvider = PrivateKeyLoader.CreateProvider(keys, writer, out int keyExitCode);
+                if (keyProvider is null)
+                {
+                    return keyExitCode;
+                }
+            }
+            catch (CryptographicException ex)
+            {
+                // A malformed key or a wrong passphrase. Caught here, not in the shared loader:
+                // decrypt reports it from its own outer catch.
+                writer.Error($"[red]✗ {Markup.Escape(ex.Message)}[/]");
+                writer.Warning(
+                    "[yellow]Check that each --key file is a private key and that the passphrase is right.[/]"
+                );
+                return ExitCodes.RuntimeFailure;
             }
 
             using LocalKeyProvider ownedKeyProvider = keyProvider;
