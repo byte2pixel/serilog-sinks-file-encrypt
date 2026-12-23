@@ -144,6 +144,9 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
   serilog-encrypt decrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --force
   ```
   → both runs exit 0 and find 1 file; `$SB\glob` holds only `app` and `app.decrypted`.
+- [ ] **4.10 `--require-sealed` with a session it cannot decrypt:** rerun 4.3 with
+      `--require-sealed` → exit 5. Repeat with `--json 2>$null | ConvertFrom-Json` →
+      `summary.allSessionsSealed` and `files[0].allSessionsSealed` are both false.
 
 ## 5. `--json`
 
