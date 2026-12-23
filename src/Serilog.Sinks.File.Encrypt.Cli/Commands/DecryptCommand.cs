@@ -493,6 +493,10 @@ public sealed class DecryptCommand(
                 writer.Info($"[dim]{outputFile} will be overwritten.[/]");
             }
 
+            // A file that failed partway leaves its refused sessions recorded; drop them so they
+            // are never reported under the next file's name.
+            kemKeyProvider.TakeUnsupported();
+
             try
             {
                 writer.Info($"[cyan]⧗ Decrypting:[/] {inputFile}");
@@ -571,7 +575,6 @@ public sealed class DecryptCommand(
             catch (PlatformNotSupportedException ex)
             {
                 // --strict stops at the first session this platform cannot read.
-                kemKeyProvider.TakeUnsupported();
                 writer.Error($"[red]✗ Decryption failed:[/] {inputFile} - {ex.Message}");
                 reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Failed, ex.Message));
             }

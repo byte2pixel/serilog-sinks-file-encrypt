@@ -216,8 +216,8 @@ serilog-encrypt decrypt "logs/2025/*.log" -k ./keys/private_key_2025.pem --id my
 # Files encrypted with the 2026 key
 serilog-encrypt decrypt "logs/2026/*.log" -k ./keys/private_key_2026.pem --id my-app-key-2026
 
-# Every file, whichever of the two keys wrote it (a file may hold sessions of both)
-serilog-encrypt decrypt "logs/*/*.log" -k ./keys/private_key_2025.pem --id my-app-key-2025 -k ./keys/private_key_2026.pem --id my-app-key-2026
+# Every file in one folder, whichever of the two keys wrote it (a file may hold sessions of both)
+serilog-encrypt decrypt "logs/*.log" -k ./keys/private_key_2025.pem --id my-app-key-2025 -k ./keys/private_key_2026.pem --id my-app-key-2026
 ```
 
 > [!NOTE]

@@ -83,7 +83,7 @@ public class GenerateCommandTests : CommandTestBase
             .Resolve(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<bool>())
             .ReturnsNull();
         GenerateCommand command = GetSut();
-        GenerateCommand.Settings settings = new() { OutputPath = "keys" };
+        GenerateCommand.Settings settings = new() { OutputPath = "keys", Algorithm = "rsa" };
 
         // Act
         int result = command.Execute(
@@ -114,6 +114,7 @@ public class GenerateCommandTests : CommandTestBase
         GenerateCommand.Settings settings = new()
         {
             OutputPath = "keys",
+            Algorithm = "rsa",
             PassphraseEnv = "MISSING",
         };
 
@@ -195,7 +196,7 @@ public class GenerateCommandTests : CommandTestBase
         const string ExistingKey = "irreplaceable key material";
         FileSystem.AddFile(privateKeyPath, new MockFileData(ExistingKey));
         GenerateCommand command = GetSut();
-        GenerateCommand.Settings settings = new() { OutputPath = outputPath };
+        GenerateCommand.Settings settings = new() { OutputPath = outputPath, Algorithm = "rsa" };
 
         // Act
         int result = command.Execute(

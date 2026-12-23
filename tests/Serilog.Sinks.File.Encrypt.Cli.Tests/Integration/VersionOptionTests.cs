@@ -32,7 +32,7 @@ public class VersionOptionTests : CliIntegrationTestBase
     {
         // Act — '-v' after the command name is --verbose, not --version.
         CommandAppResult result = await Tester.RunAsync(
-            ["generate", "-o", "keys", "-v", "--plaintext"],
+            ["generate", "-o", "keys", "--algorithm", "rsa", "-v", "--plaintext"],
             TestContext.Current.CancellationToken
         );
 

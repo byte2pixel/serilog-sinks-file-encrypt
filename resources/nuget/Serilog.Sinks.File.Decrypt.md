@@ -87,7 +87,7 @@ await DecryptionUtils.DecryptLogFileAsync("logs/app.log", "logs/app-decrypted.lo
 ```
 
 > [!NOTE]
-> The CLI tool only supports one key per invocation. For mixed-key directories, use `LocalKeyProvider` with a full key map as shown above, or implement `IKeyProvider` to integrate with your key management system.
+> The CLI tool takes several keys in one run: repeat `-k` with one `--id` per key, in the same order. In code, use `LocalKeyProvider` with a full key map as shown above, or implement `IKeyProvider` to integrate with your key management system.
 
 ## Programmatic Decryption
 
