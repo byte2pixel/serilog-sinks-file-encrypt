@@ -84,33 +84,33 @@ with different public keys give one file holding an RSA v2 session and a v3 sess
 - [ ] **3.3** Restore the example key from the backup.
 - [ ] **3.4 A session over 8 KB:** write `$SB\logs\big.log`, an RSA session and then a hybrid
       session, 200 lines each, so each is well over 8 KB. Run from the repo root:
-      ```powershell
-      $repo = (Get-Location).Path
-      @"
-      #:project $repo\src\Serilog.Sinks.File.Encrypt\Serilog.Sinks.File.Encrypt.csproj
-      using Serilog;
-      using Serilog.Sinks.File.Encrypt;
+```powershell
+$repo = (Get-Location).Path
+@"
+#:project $repo\src\Serilog.Sinks.File.Encrypt\Serilog.Sinks.File.Encrypt.csproj
+using Serilog;
+using Serilog.Sinks.File.Encrypt;
 
-      using var log = new LoggerConfiguration()
-          .WriteTo.File(args[1], hooks: new EncryptHooks(File.ReadAllText(args[0]), "console-key-2026"))
-          .CreateLogger();
-      for (int i = 1; i <= 200; i++)
-      {
-          log.Information("Line {Number} of the over-8 KB check", i);
-      }
-      "@ | Set-Content $SB\write-big.cs
-      dotnet run $SB\write-big.cs -- $SB\rsa\public_key.pem $SB\logs\big.log
-      dotnet run $SB\write-big.cs -- $SB\hybrid\public_key.pem $SB\logs\big.log
-      ```
+using var log = new LoggerConfiguration()
+    .WriteTo.File(args[1], hooks: new EncryptHooks(File.ReadAllText(args[0]), "console-key-2026"))
+    .CreateLogger();
+for (int i = 1; i <= 200; i++)
+{
+    log.Information("Line {Number} of the over-8 KB check", i);
+}
+"@ | Set-Content $SB\write-big.cs
+dotnet run $SB\write-big.cs -- $SB\rsa\public_key.pem $SB\logs\big.log
+dotnet run $SB\write-big.cs -- $SB\hybrid\public_key.pem $SB\logs\big.log
+```
 
 ## 4. `decrypt` with several keys
 
 Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
 
 - [ ] **4.1 One run, two keys, one id each:**
-      ```powershell
-      serilog-encrypt decrypt $SB\logs\mixed.log -k $SB\rsa\private_key.pem --id console-key-2026 -k $SB\hybrid\private_key.pem --id console-key-2026
-      ```
+  ```powershell
+  serilog-encrypt decrypt $SB\logs\mixed.log -k $SB\rsa\private_key.pem --id console-key-2026 -k $SB\hybrid\private_key.pem --id console-key-2026
+  ```
       → exit 0; the output holds both runs' lines; the session table shows session 0 as
       `v2 | console-key-2026 | rsa` and session 1 as `v3 | console-key-2026 | ml-kem-768-p256`,
       both Sealed.
@@ -134,13 +134,13 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
       $SB\hybrid\private_key.pem --id console-key-2026` → exit 0; one failed header reported;
       the hybrid session has 200 messages and the output holds lines 1 to 200.
 - [ ] **4.9 A second glob run skips earlier outputs** (an input with no extension):
-      ```powershell
-      New-Item -ItemType Directory -Force $SB\glob | Out-Null
-      Copy-Item $SB\logs\mixed.log $SB\glob\app
-      serilog-encrypt decrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026
-      serilog-encrypt decrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --force
-      ```
-      → both runs exit 0 and find 1 file; `$SB\glob` holds only `app` and `app.decrypted`.
+  ```powershell
+  New-Item -ItemType Directory -Force $SB\glob | Out-Null
+  Copy-Item $SB\logs\mixed.log $SB\glob\app
+  serilog-encrypt decrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026
+  serilog-encrypt decrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --force
+  ```
+  → both runs exit 0 and find 1 file; `$SB\glob` holds only `app` and `app.decrypted`.
 
 ## 5. `--json`
 
@@ -182,12 +182,12 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
       $SB\logs\big.reencrypted.log -k $SB\hybrid\private_key.pem --id pq-2027` returns lines
       1 to 200.
 - [ ] **6.9 A second glob run skips earlier outputs:** with the `$SB\glob` folder of 4.9:
-      ```powershell
-      serilog-encrypt reencrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --to $SB\hybrid\public_key.pem
-      serilog-encrypt reencrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --to $SB\hybrid\public_key.pem --force
-      ```
-      → both runs exit 0 and find 1 file; `$SB\glob` holds only `app`, `app.decrypted` and
-      `app.reencrypted`.
+  ```powershell
+  serilog-encrypt reencrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --to $SB\hybrid\public_key.pem
+  serilog-encrypt reencrypt "$SB\glob\*" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --to $SB\hybrid\public_key.pem --force
+  ```
+  → both runs exit 0 and find 1 file; `$SB\glob` holds only `app`, `app.decrypted` and
+  `app.reencrypted`.
 
 ## 7. Platform without ML-KEM
 

@@ -91,4 +91,5 @@ Before writing any code:
 - Versions come from MinVer git tags — never hand-edit version numbers.
 - Update `CHANGELOG.md` for user-visible changes; per-package docs live in `resources/nuget/`.
 - Stable releases move each library project's (Core, Encrypt, Decrypt) `PublicAPI.Unshipped.txt`
-  entries into `PublicAPI.Shipped.txt` in the release commit (see the release skill).
+  entries into `PublicAPI.Shipped.txt` in the release commit, except `*REMOVED*` entries: each is
+  dropped together with the old Shipped line it names (see the release skill).
