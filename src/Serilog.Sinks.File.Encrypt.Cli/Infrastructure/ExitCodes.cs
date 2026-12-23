@@ -39,8 +39,8 @@ public static class ExitCodes
     public const int NothingDecrypted = 4;
 
     /// <summary>
-    /// --require-sealed was set and at least one session was not cryptographically
-    /// verified as sealed.
+    /// --require-sealed was set and at least one session could not be decrypted or was not
+    /// cryptographically verified as sealed.
     /// </summary>
     public const int NotSealed = 5;
 

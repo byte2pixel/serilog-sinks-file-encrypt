@@ -11,6 +11,8 @@ A library for decrypting log files encrypted with [Serilog.Sinks.File.Encrypt](h
 > [!WARNING]
 > **v7.0.0 — Post-quantum sessions**
 > This version also reads the **v3 format**, written with ML-KEM-768, ML-KEM-1024 and hybrid ML-KEM-768 + P-256 keys. One file may hold v1, v2 and v3 sessions, and `DecryptionOptions` needs `KeyProvider` for RSA sessions and `KemKeyProvider` for ML-KEM sessions. Readers older than 7.0.0 cannot read v3. See the [format versions table](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/CHANGELOG.md#format-versions).
+>
+> `DecryptionResult.AllSessionsSealed` is now `false` when a session header could not be decrypted (`FailedHeaders` above zero). See [Verifying completeness](#verifying-completeness-seal-status) below.
 
 > **v6.0.0 — Seal verification**
 > This version reads both the new **v2 format** (with per-frame authenticated ordering and an end-of-log seal) and the legacy v1 format from v3.x–v5.x. `DecryptionResult` now includes per-session detail (`Sessions`, `SealStatus`) and `DecryptionOptions` gains `RequireSealed`. See [Verifying completeness](#verifying-completeness-seal-status) below.
@@ -191,7 +193,7 @@ foreach (SessionResult session in result.Sessions)
 }
 
 // Convenience aggregates
-bool trustworthy = result.AllSessionsSealed;   // ≥1 session, every one Sealed or v1
+bool trustworthy = result.AllSessionsSealed;   // ≥1 session, no failed header, every one Sealed or v1
 int suspect      = result.UnsealedSessions;    // Unsealed + SealCountMismatch + SealInvalid
 ```
 
@@ -330,7 +332,7 @@ public sealed class DecryptionResult
     public IReadOnlyList<SessionResult> Sessions { get; init; }
     public int UnsealedSessions  { get; }   // Unsealed + SealCountMismatch + SealInvalid
     public bool AllSessionsSealed { get; }  // ≥1 session and every one Sealed or NotApplicable (v1);
-                                            // false when nothing was decrypted
+                                            // false when a header failed or nothing was decrypted
 }
 ```
 

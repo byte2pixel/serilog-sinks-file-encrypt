@@ -59,7 +59,8 @@ public sealed class DecryptionResult
     /// Number of sessions whose completeness could not be positively verified: unsealed sessions
     /// (crash or truncation), seal count mismatches (truncation of a cleanly closed log), and
     /// invalid seals (tampering). v1 sessions (<see cref="SealStatus.NotApplicable"/>) are not
-    /// counted here; use <see cref="AllSessionsSealed"/> for a strict check.
+    /// counted here, and neither are sessions whose header could not be decrypted
+    /// (<see cref="FailedHeaders"/>); <see cref="AllSessionsSealed"/> is false for the latter.
     /// </summary>
     public int UnsealedSessions =>
         Sessions.Count(s =>
@@ -70,12 +71,15 @@ public sealed class DecryptionResult
         );
 
     /// <summary>
-    /// True when at least one session was found and every session either verified as sealed
-    /// or predates seal support (v1). False when the result contains no sessions at all —
+    /// True when at least one session was found, every session header decrypted, and every
+    /// session either verified as sealed or predates seal support (v1). False when a header
+    /// failed (<see cref="FailedHeaders"/>): that session is missing from <see cref="Sessions"/>
+    /// and from the output. Also false when the result contains no sessions at all —
     /// an empty result carries no seal evidence (see <see cref="NothingDecrypted"/>).
     /// </summary>
     public bool AllSessionsSealed =>
-        Sessions.Count > 0
+        FailedHeaders == 0
+        && Sessions.Count > 0
         && Sessions.All(s => s.SealStatus is SealStatus.Sealed or SealStatus.NotApplicable);
 
     /// <summary>

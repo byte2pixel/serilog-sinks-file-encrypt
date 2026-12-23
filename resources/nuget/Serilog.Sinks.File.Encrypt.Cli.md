@@ -14,6 +14,7 @@ A command-line tool for generating key pairs (post-quantum hybrid, ML-KEM or RSA
 > - Post-quantum keys need a platform with ML-KEM: Linux with OpenSSL 3.5 or later, Windows 11 24H2 or Windows Server 2025. .NET 10 has no ML-KEM on macOS. Logs written with these keys use format v3, which only v7.0.0 and later can read.
 > - `decrypt` accepts `-k` and `--id` more than once, so one run decrypts a log written under several keys.
 > - New `reencrypt` command rewrites old logs under a new key, for example RSA logs under a post-quantum key. It adds exit code `6`. See *Re-encrypt Log Files* below.
+> - `decrypt --require-sealed` exits `5` when a session could not be decrypted, for example because its key was not given. Earlier versions exited `0` when every other session was sealed.
 
 > [!WARNING]
 > **v6.0.0 Breaking Changes**
@@ -128,7 +129,7 @@ serilog-encrypt decrypt app.log -k rsa_private_key.pem --id A -k pq_private_key.
 - `-o|--output <OUTPUT>`: Output directory or file path (default: adds `.decrypted` to original filename)
 - `-f|--force`: Overwrite existing output files. Without it, a file whose output already exists is refused (skipped) and the run exits with code 2.
 - `-s|--strict`: Fail immediately on first decryption error (default: continues processing all files)
-- `--require-sealed`: Treat sessions without a verified end-of-log seal (crashed, truncated, or v1-format) as errors: the run exits with code 5, or fails the file immediately when combined with `--strict`.
+- `--require-sealed`: Treat sessions without a verified end-of-log seal (crashed, truncated, undecryptable, or v1-format) as errors: the run exits with code 5, or fails the file immediately when combined with `--strict`.
 - `--json`: Write a machine-readable JSON report to stdout (`schemaVersion: 1` — per-file outcomes, per-session seal status and key algorithm, run summary, exit code); all human-facing text goes to stderr so stdout stays parseable. Each session's `keyAlgorithm` (v7.0.0+) uses the `--algorithm` names: `rsa`, `ml-kem-768`, `ml-kem-1024` or `ml-kem-768-p256`.
 - `--audit-log <PATH>`: Write detailed audit information to a rolling log file (max 10 MB, 7 retained files). If omitted, a randomly-named file is created in the temp directory.
 - `-q|--quiet`: Suppress informational output (warnings and errors are still shown)
@@ -145,7 +146,7 @@ Scripts can rely on the exit code to distinguish failure modes without parsing o
 | 2 | Usage error — invalid arguments, missing key file, or an existing output file refused without `--force` |
 | 3 | No input files matched the path or glob pattern |
 | 4 | Nothing decrypted — a file produced no sessions and no messages (wrong key, wrong `--id`, or not an encrypted log); the empty output file is removed |
-| 5 | `--require-sealed` was set and at least one session is not cryptographically verified as sealed (v1 sessions count as unverified) |
+| 5 | `--require-sealed` was set and at least one session is not cryptographically verified as sealed (v1 sessions and, since v7.0.0, sessions that could not be decrypted count as unverified) |
 
 When several conditions apply across a multi-file run, the highest-priority code wins: 1 > 2 > 4 > 5 > 3.
 
@@ -284,7 +285,7 @@ serilog-encrypt decrypt app.log -k private_key.pem --strict
 ```
 
 **Seal Verification (v2-format logs, v6.0.0+):**
-Each decrypted session's end-of-log seal status is reported: `✓ All N session(s) sealed and complete` for verified logs, a warning for unsealed sessions (the application crashed or the tail was truncated — indistinguishable), and an error when a sealed log's tail was provably truncated or the seal was tampered with. To fail on anything that is not verified complete:
+Each decrypted session's end-of-log seal status is reported: `✓ All N session(s) sealed and complete` for verified logs, a warning for unsealed sessions (the application crashed or the tail was truncated — indistinguishable), and an error when a sealed log's tail was provably truncated or the seal was tampered with. A session that could not be decrypted is counted as a failed header, and the `✓ All N session(s)` line is not printed for that file. To fail on anything that is not verified complete:
 ```bash
 serilog-encrypt decrypt app.log -k private_key.pem --strict --require-sealed
 ```

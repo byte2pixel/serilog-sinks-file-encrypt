@@ -79,6 +79,14 @@ With no `--algorithm`, `generate` now writes a hybrid ML-KEM-768 + P-256 key pai
 
 `KeyProvider` is now nullable so ML-KEM-only readers can omit it. Supply at least one of `KeyProvider` or `KemKeyProvider`. An RSA session read without a `KeyProvider` does not decrypt: the default `ErrorHandlingMode.Skip` counts it in `FailedHeaders`, and `ErrorHandlingMode.ThrowException` throws `InvalidOperationException`. Code that dereferences `options.KeyProvider` needs a null check, and `new EncryptHooks(null)` is now ambiguous between the two constructors (cast the argument).
 
+#### `--require-sealed` and `AllSessionsSealed` count a session that could not be decrypted
+
+A session whose header cannot be decrypted (no matching key, a damaged header, or a platform without ML-KEM) is missing from the output, yet `decrypt --require-sealed` exited `0` and `AllSessionsSealed` was `true` as long as every other session was sealed. Such a session now counts as not verified.
+
+- `serilog-encrypt decrypt --require-sealed` exits `5` for such a file, and `✓ All N session(s) sealed and complete` is no longer printed for it. Without `--require-sealed` the exit code is unchanged, and `--strict` still exits `1`.
+- `DecryptionResult.AllSessionsSealed` is `false` when `FailedHeaders` is above zero. In the `--json` report the file's `allSessionsSealed` follows it, and the summary's is `false` when any file of the run has a failed header.
+- A script that relied on exit `0` for a file holding sessions of another key needs that key as well (`-k` may repeat), or has to drop `--require-sealed`.
+
 #### .NET 8.0 target removed
 
 The `net8.0` target is dropped because .NET 8 reached end of support on November 10, 2026. The package targets `net10.0` only, following the LTS policy in the README.
