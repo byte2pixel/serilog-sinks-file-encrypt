@@ -277,7 +277,7 @@ public sealed class LogReader : IDisposable
             // Handle message processing errors, try to recover if possible. The failed session is
             // poisoned: after one authentication failure neither the nonce lockstep nor the frame
             // sequence can be trusted, so the reader only re-establishes decryption at the next
-            // session header (Boyer-Moore resync). The remainder of the failed session is never
+            // session header. The remainder of the failed session is never
             // re-entered, which is what guarantees a frame can never be silently accepted with
             // the wrong sequence after an error.
             _logger?.Error(ex, "Message processing error at position: {Position}", _input.Position);
@@ -592,12 +592,11 @@ public sealed class LogReader : IDisposable
         _state = ReaderState.ReadingHeader;
 
         _logger?.Information(
-            "Header processing error at position {InputPosition}, attempting to resync using Boyer-Moore search.",
+            "Header processing error at position {InputPosition}, attempting to resync at the next header.",
             _input.Position
         );
 
-        // Try Boyer-Moore search from current position
-        long foundPos = BoyerMooreSearch();
+        long foundPos = FindNextHeader();
 
         if (foundPos >= 0)
         {
@@ -710,53 +709,26 @@ public sealed class LogReader : IDisposable
         _context.Clear();
     }
 
-    private long BoyerMooreSearch()
+    private long FindNextHeader()
     {
-        int patternLength = CryptographicUtils.MagicBytes.Length;
-        int[] badCharShift = new int[256];
-
-        // Preprocessing
-        for (int i = 0; i < 256; i++)
-        {
-            badCharShift[i] = patternLength;
-        }
-
-        for (int i = 0; i < patternLength - 1; i++)
-        {
-            badCharShift[CryptographicUtils.MagicBytes[i]] = patternLength - 1 - i;
-        }
-
-        // Search
         _input.Position = _nextSyncPosition;
         byte[] buffer = new byte[8192];
         // Bytes kept from the end of the previous piece, so a header split across two reads is
-        // seen whole. Each pass searches from the start of the buffer.
+        // seen whole.
         int carried = 0;
         int bytesRead;
 
         while ((bytesRead = _input.Read(buffer, carried, buffer.Length - carried)) > 0)
         {
             int length = carried + bytesRead;
-            int i = patternLength - 1;
-            while (i < length)
+            int found = buffer.AsSpan(0, length).IndexOf(CryptographicUtils.MagicBytes);
+            if (found >= 0)
             {
-                int j = patternLength - 1;
-                while (j >= 0 && buffer[i] == CryptographicUtils.MagicBytes[j])
-                {
-                    i--;
-                    j--;
-                }
-
-                if (j < 0)
-                {
-                    return _input.Position - length + i + 1;
-                }
-
-                i += Math.Max(badCharShift[buffer[i]], patternLength - j);
+                return _input.Position - length + found;
             }
 
             // A stream may return fewer bytes than asked, even fewer than a header is long.
-            carried = Math.Min(length, patternLength - 1);
+            carried = Math.Min(length, CryptographicUtils.MagicBytes.Length - 1);
             Array.Copy(buffer, length - carried, buffer, 0, carried);
         }
 

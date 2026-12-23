@@ -22,12 +22,11 @@ public sealed class LogReaderSessionSearchTests : EncryptionTestBase
     // The search starts at offset 1, one byte past the failed read at 0. Its first read is 8,192
     // bytes and each later one adds 8,185 to the 7 kept, so an 8-byte header marker at 8,186 to
     // 8,192 straddles the first two reads and one at 16,371 to 16,377 the next two.
+    public static TheoryData<int> SplitHeaderOffsets =>
+        [.. Enumerable.Range(8_186, 7), .. Enumerable.Range(16_371, 7)];
+
     [Theory]
-    [InlineData(8_186)]
-    [InlineData(8_189)]
-    [InlineData(8_192)]
-    [InlineData(16_371)]
-    [InlineData(16_377)]
+    [MemberData(nameof(SplitHeaderOffsets))]
     public async Task HeaderSplitAcrossTwoReadsOfTheSearch_IsFound(int headerOffset)
     {
         using UnreadablePrefixStream log = new(
