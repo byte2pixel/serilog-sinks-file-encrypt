@@ -25,5 +25,6 @@ public class ExitCodesTests
         ExitCodes.NoFilesMatched.ShouldBe(3);
         ExitCodes.NothingDecrypted.ShouldBe(4);
         ExitCodes.NotSealed.ShouldBe(5);
+        ExitCodes.Damaged.ShouldBe(6);
     }
 }

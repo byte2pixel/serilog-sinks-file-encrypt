@@ -40,6 +40,13 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 - The session table gains an `Algorithm` column and each `--json` session gains `keyAlgorithm` (`rsa`, `ml-kem-768`, `ml-kem-1024` or `ml-kem-768-p256`). The addition is backward compatible, so `schemaVersion` stays `1`.
 - A v3 session on a platform without ML-KEM is reported with its key id, algorithm and the platform requirement, instead of only counting as a failed header. The file's other sessions still decrypt.
 
+#### CLI: re-encrypt old logs under a new key ([#141](https://github.com/byte2pixel/serilog-sinks-file-encrypt/issues/141))
+
+- New `serilog-encrypt reencrypt <PATH> --key <old private key> --to <new public key>` rewrites a log session by session under the new key, for example RSA logs under a hybrid key. `--to-id` sets the new key id. The output goes beside the input as `*.reencrypted.*` (or `-o`); the input is never changed, an output naming the input is refused, and an existing output needs `--force`.
+- A new session is sealed only when its source session verified `Sealed`. `Unsealed` and v1 sessions are written unsealed. A file with a `SealCountMismatch`, `SealInvalid` or undecryptable session is not written unless `--allow-damaged` is given, which writes such sessions unsealed. `--json` reports every session's source seal status and how it was written.
+- New exit code `6`: a file held damaged sessions or undecryptable bytes and was not written.
+- Re-encryption cannot protect copies of old logs that were already taken; the [post-quantum guide](docs/post-quantum.md) says so and covers the switch.
+
 ### Format versions
 
 Which library versions write and read each on-disk format. The byte layout of each version is in

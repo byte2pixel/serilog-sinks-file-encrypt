@@ -115,28 +115,58 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
       `files[0].sessions[0].keyAlgorithm` is `rsa` and `sessions[1].keyAlgorithm` is
       `ml-kem-768-p256`; every other field is as in 6.0.0.
 
-## 6. Platform without ML-KEM
+## 6. `reencrypt`
+
+Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
+
+- [ ] **6.1 RSA to hybrid:** `serilog-encrypt reencrypt $SB\logs\mixed.log -k
+      $SB\rsa\private_key.pem --id console-key-2026 -k $SB\hybrid\private_key.pem --id
+      console-key-2026 --to $SB\hybrid\public_key.pem --to-id pq-2027` → exit 0;
+      `$SB\logs\mixed.reencrypted.log` exists and `mixed.log` is byte-identical to before
+      (`Get-FileHash`). The table shows both sessions with source seal `Sealed`, written as
+      `Sealed`.
+- [ ] **6.2 Round trip:** `serilog-encrypt decrypt $SB\logs\mixed.reencrypted.log -k
+      $SB\hybrid\private_key.pem --id pq-2027` → exit 0; both sessions are
+      `v3 | pq-2027 | ml-kem-768-p256`, Sealed, and the text equals the decrypted `mixed.log`.
+- [ ] **6.3 Output rules:** rerun 6.1 → exit 2, refused because the output exists; add
+      `--force` → exit 0. `-o $SB\logs\mixed.log --force` → exit 2, "never rewrites a log in
+      place", input unchanged.
+- [ ] **6.4 Unsealed source:** copy `mixed.log` and cut its last 28 bytes (the seal) →
+      `reencrypt` exits 0 and the last session is written `Unsealed`.
+- [ ] **6.5 Damaged source:** copy `mixed.log` and cut 40 bytes from the end (the seal and part
+      of the last frame) → exit 6, the damaged session is listed, no output file. Add
+      `--allow-damaged` → exit 0, that session written unsealed.
+- [ ] **6.6 Missing key:** pass only the RSA key → exit 6, one failed header listed; with
+      `--allow-damaged` → exit 0 and only the RSA session written.
+- [ ] **6.7 `--json`:** rerun 6.1 with `--force --json 2>$null | ConvertFrom-Json` →
+      `schemaVersion` `1`, `targetAlgorithm` `ml-kem-768-p256`, each session with
+      `sourceSealStatus` and `action`.
+
+## 7. Platform without ML-KEM
 
 Run on Linux with OpenSSL 3.0 (stock Ubuntu 24.04 or WSL). Install the tool there from the
 artifacts, or publish it self-contained with
 `dotnet publish src/Serilog.Sinks.File.Encrypt.Cli -c Release -r linux-x64 --self-contained`.
 Copy `$SB\logs\mixed.log` and `$SB\rsa\private_key.pem` across.
 
-- [ ] **6.1** `serilog-encrypt generate -o ~/pq --algorithm ml-kem-768 --plaintext` → exit 1,
+- [ ] **7.1** `serilog-encrypt generate -o ~/pq --algorithm ml-kem-768 --plaintext` → exit 1,
       "ML-KEM-768 keys are not supported on this platform", naming OpenSSL 3.5, Windows 11
       24H2, Windows Server 2025 and macOS, and suggesting `--algorithm rsa`. No files written.
-- [ ] **6.2** `serilog-encrypt generate -o ~/pq --plaintext` (the hybrid default) → the same
+- [ ] **7.2** `serilog-encrypt generate -o ~/pq --plaintext` (the hybrid default) → the same
       exit 1 and message.
-- [ ] **6.3** `serilog-encrypt generate -o ~/rsa --algorithm rsa --plaintext` → exit 0.
-- [ ] **6.4** `serilog-encrypt decrypt mixed.log -k private_key.pem --id console-key-2026`
+- [ ] **7.3** `serilog-encrypt generate -o ~/rsa --algorithm rsa --plaintext` → exit 0.
+- [ ] **7.4** `serilog-encrypt decrypt mixed.log -k private_key.pem --id console-key-2026`
       → exit 0; the RSA session decrypts; an error line reads "1 session(s) use
       ml-kem-768-p256 (key id 'console-key-2026'), which this platform cannot decrypt" with
       the platform requirement.
-- [ ] **6.5** The same with `--strict` → exit 1, the file fails with the same requirement.
-- [ ] **6.6** Decrypt with a post-quantum private key copied from Windows → exit 1 naming the
+- [ ] **7.5** The same with `--strict` → exit 1, the file fails with the same requirement.
+- [ ] **7.6** Decrypt with a post-quantum private key copied from Windows → exit 1 naming the
       platform requirement.
+- [ ] **7.7** Copy `$SB\hybrid\public_key.pem` across and run `serilog-encrypt reencrypt
+      mixed.log -k private_key.pem --id console-key-2026 --to public_key.pem` → exit 1 naming
+      the platform requirement; no `mixed.reencrypted.log` is written.
 
-## 7. Cleanup
+## 8. Cleanup
 
 - [ ] Uninstall the tool, restore `examples/Example.Console/public_key.xml` from the backup,
       remove `$SB` and the Linux-side folders.
