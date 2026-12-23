@@ -154,7 +154,7 @@ When several conditions apply across a multi-file run, the highest-priority code
 - Simple error handling: continues on errors by default, or use `--strict` to fail fast
 - Per-session **seal verification** (v6.0.0+ logs): reports whether each session was cleanly closed and complete, warns on unsealed (crashed or truncated) sessions, and flags detected truncation or tampering
 - Batch processing with glob patterns
-- Automatically skips files with `.decrypted.` in the name to prevent re-decryption
+- Automatically skips files whose name contains `.decrypted.` or ends in `.decrypted` (the output of an input with no extension) to prevent re-decryption
 - Per-session key algorithm in the session table and `--json` report
 - A v3 (post-quantum) session on a platform without ML-KEM is reported by name with the platform requirement; the file's other sessions still decrypt
 
@@ -306,7 +306,7 @@ serilog-encrypt decrypt "logs/*.log" -k private_key.pem --audit-log decryption-a
 ## Usage Notes
 
 ### Re-decryption Safety
-The tool automatically skips files with `.decrypted.` in the filename to prevent accidental re-decryption. This means you can safely:
+When the input is a glob pattern, the tool automatically skips files whose name contains `.decrypted.` or ends in `.decrypted` (the output of an input with no extension, such as `app` → `app.decrypted`) to prevent accidental re-decryption. This means you can safely:
 - Run decrypt multiple times on the same directory as new encrypted logs are added
 - Keep decrypted files alongside encrypted files in the same directory
 

@@ -50,6 +50,7 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 ### Fixed
 
 - A session header cut off by the end of the file is no longer taken for a clean end of the file. With `ErrorHandlingMode.Skip` it counts in `FailedHeaders`: `serilog-encrypt decrypt` warns about it, and `reencrypt` refuses the file as damaged unless `--allow-damaged` is given. With `ErrorHandlingMode.ThrowException` the reader throws a `CryptographicException`, so `decrypt --strict` exits `1`.
+- CLI: a `decrypt` glob such as `logs/*` now also skips names ending in `.decrypted`, the output of an input with no extension (`app` → `app.decrypted`). A second run over the same glob tried to decrypt that plaintext and exited `4` (nothing decrypted). A `reencrypt` glob skips these names too.
 
 ### Format versions
 

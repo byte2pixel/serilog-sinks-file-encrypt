@@ -16,6 +16,16 @@ internal static class FileCommandRules
     public static bool IsGlob(string path) => path.Contains('*') || path.Contains('?');
 
     /// <summary>
+    /// Whether <paramref name="fileName"/> is a name the output resolver gives a command's output
+    /// with <paramref name="suffix"/>, so a glob leaves it out. The suffix goes before the
+    /// extension (<c>app.log</c> → <c>app.decrypted.log</c>), or ends the name when the input has
+    /// no extension (<c>app</c> → <c>app.decrypted</c>).
+    /// </summary>
+    public static bool IsOutputName(string fileName, string suffix) =>
+        fileName.Contains($".{suffix}.", StringComparison.OrdinalIgnoreCase)
+        || fileName.EndsWith($".{suffix}", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Checks that <paramref name="inputPath"/> names a file or a glob pattern; a directory is
     /// refused so a whole folder is never read by accident.
     /// </summary>

@@ -108,20 +108,35 @@ public class InputResolverTests
         result.ShouldAllBe(f => f.EndsWith(".log"));
     }
 
-    [Fact]
-    public void GivenGlobPattern_ResolveFiles_ExcludesAlreadyDecryptedFiles()
+    // A second decrypt over the same glob must leave out the plaintext the first one wrote. The
+    // output name comes from OutputResolver, which gives an input with no extension an output
+    // that ends in the suffix.
+    [Theory]
+    [InlineData("app.log", "*.log")]
+    [InlineData("app", "*")]
+    public void GivenGlobPattern_ResolveFiles_ExcludesAlreadyDecryptedFiles(
+        string inputName,
+        string glob
+    )
     {
         // Arrange
-        string dir = Path.Join("logs");
-        _fileSystem.AddFile(Path.Join(dir, "app.log"), new MockFileData("content"));
-        _fileSystem.AddFile(Path.Join(dir, "app.decrypted.log"), new MockFileData("content"));
-        string pattern = Path.Join(dir, "*.log");
+        string inputFile = Path.Join("logs", inputName);
+        string pattern = Path.Join("logs", glob);
+        _fileSystem.AddFile(inputFile, new MockFileData("encrypted"));
+        string decryptOutput = new OutputResolver(_fileSystem).ResolveOutputPath(
+            inputFile,
+            pattern,
+            outputPath: null
+        );
+        _fileSystem.AddFile(decryptOutput, new MockFileData("plaintext"));
 
         // Act
         IReadOnlyList<string> result = GetSut().ResolveFiles(pattern);
 
         // Assert
-        result.ShouldHaveSingleItem();
+        result
+            .Select(_fileSystem.Path.GetFullPath)
+            .ShouldBe([_fileSystem.Path.GetFullPath(inputFile)]);
     }
 
     [Fact]

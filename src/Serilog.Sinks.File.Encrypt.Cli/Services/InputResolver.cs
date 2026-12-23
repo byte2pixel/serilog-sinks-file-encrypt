@@ -47,17 +47,19 @@ public class InputResolver(IFileSystem fileSystem) : IInputResolver
     }
 
     /// <summary>
-    /// Filters out files that have already been decrypted (contain .decrypted in the filename).
-    /// This prevents attempting to re-decrypt already decrypted files.
+    /// Leaves out earlier decrypt outputs (<c>app.decrypted.log</c>, or <c>app.decrypted</c> for
+    /// an input with no extension), which hold plaintext, so a second run over the same glob does
+    /// not try to decrypt them.
     /// </summary>
     /// <param name="files">The list of files to filter.</param>
     /// <returns>Filtered list excluding already-decrypted files.</returns>
     private IEnumerable<string> FilterDecryptedFiles(string[] files)
     {
         return files.Where(f =>
-        {
-            string fileName = fileSystem.Path.GetFileName(f);
-            return !fileName.Contains(".decrypted.", StringComparison.OrdinalIgnoreCase);
-        });
+            !FileCommandRules.IsOutputName(
+                fileSystem.Path.GetFileName(f),
+                OutputResolver.DecryptedSuffix
+            )
+        );
     }
 }
