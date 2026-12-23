@@ -131,7 +131,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
         {
             isMLKem = PqcKeyText.TryGetMLKemAlgorithm(privateKey, out algorithm);
         }
-        catch (NotSupportedException ex)
+        catch (Exception ex) when (ex is NotSupportedException or CryptographicException)
         {
             throw new CryptographicException($"Invalid key for key ID '{keyId}': {ex.Message}", ex);
         }
@@ -174,7 +174,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
                 ? KemPrivateKey.TryFromEncryptedPem(privateKey, passphrase)
                 : null;
         }
-        catch (NotSupportedException ex)
+        catch (Exception ex) when (ex is NotSupportedException or CryptographicException)
         {
             throw new CryptographicException($"Invalid key for key ID '{keyId}': {ex.Message}", ex);
         }
@@ -240,20 +240,23 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
         const KeyAlgorithm Hybrid = KeyAlgorithm.MLKem768WithECDiffieHellmanP256;
         string kind = Describe(Hybrid);
         RequireSupport(Hybrid, kind);
+        KemPrivateKey? key;
         try
         {
-            return KemPrivateKey.TryFromEncryptedPem(privateKey, passphrase)
-                ?? throw new CryptographicException(
-                    $"Invalid {kind} key for key ID '{keyId}': its two encrypted blocks did not decrypt to an ML-KEM-768 key and a P-256 key; check the passphrase."
-                );
+            key = KemPrivateKey.TryFromEncryptedPem(privateKey, passphrase);
         }
-        catch (NotSupportedException ex)
+        catch (Exception ex) when (ex is NotSupportedException or CryptographicException)
         {
             throw new CryptographicException(
                 $"Invalid {kind} key for key ID '{keyId}': {ex.Message}",
                 ex
             );
         }
+
+        return key
+            ?? throw new CryptographicException(
+                $"Invalid {kind} key for key ID '{keyId}': its two encrypted blocks did not decrypt to an ML-KEM-768 key and a P-256 key; check the passphrase."
+            );
     }
 
     private static string Describe(KeyAlgorithm algorithm) =>

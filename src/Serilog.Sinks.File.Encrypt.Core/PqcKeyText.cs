@@ -34,6 +34,14 @@ internal static class PqcKeyText
         + "(both public or both private): the ML-KEM-768 key first, then the P-256 key.";
 
     /// <summary>
+    /// The message for post-quantum key text with something left over beside its complete PEM blocks.
+    /// </summary>
+    internal const string DamagedKeyTextMessage =
+        "Damaged key text: it has a BEGIN line or other content that is not part of a complete PEM block, "
+        + "such as a block with a missing character or END line. Restore the key file from a good copy, "
+        + "or remove any text after the last block.";
+
+    /// <summary>
     /// The kind of key an unencrypted PEM block holds.
     /// </summary>
     private enum BlockKind
@@ -62,13 +70,28 @@ internal static class PqcKeyText
     }
 
     /// <summary>
-    /// Returns every well-formed PEM block in <paramref name="keyText"/>, in order. Text between and
-    /// around the blocks is ignored, as PEM allows.
+    /// Returns every well-formed PEM block in <paramref name="keyText"/>, in order. It skips everything
+    /// else, so a caller that accepts a post-quantum key also checks <see cref="IsDamaged"/>.
     /// </summary>
-    public static IReadOnlyList<PemBlock> ReadBlocks(string keyText)
+    public static IReadOnlyList<PemBlock> ReadBlocks(string keyText) => Parse(keyText, out _);
+
+    /// <summary>
+    /// Returns whether <paramref name="keyText"/> has a BEGIN line outside its well-formed PEM blocks, or
+    /// anything but white space after the last one. A damaged second block leaves a hybrid key looking
+    /// like an ML-KEM-768 key alone, and this is what tells them apart. Other text ahead of a block is
+    /// allowed, as PEM allows.
+    /// </summary>
+    public static bool IsDamaged(string keyText)
+    {
+        Parse(keyText, out bool damaged);
+        return damaged;
+    }
+
+    private static List<PemBlock> Parse(string keyText, out bool damaged)
     {
         List<PemBlock> blocks = [];
         ReadOnlySpan<char> rest = keyText;
+        damaged = false;
         while (PemEncoding.TryFind(rest, out PemFields fields))
         {
             byte[] der = new byte[fields.DecodedDataLength];
@@ -78,9 +101,12 @@ internal static class PqcKeyText
             }
 
             blocks.Add(new PemBlock(rest[fields.Label].ToString(), der[..written]));
+            damaged |= rest[..fields.Location.Start]
+                .Contains("-----BEGIN", StringComparison.Ordinal);
             rest = rest[fields.Location.End..];
         }
 
+        damaged |= !rest.IsWhiteSpace();
         return blocks;
     }
 
@@ -97,6 +123,9 @@ internal static class PqcKeyText
     /// other layout, such as an elliptic-curve key alone, ML-KEM-1024 with P-256, another curve, blocks
     /// in the other order, or more than two blocks.
     /// </exception>
+    /// <exception cref="CryptographicException">
+    /// Thrown when text that holds an ML-KEM or elliptic-curve block is damaged (see <see cref="IsDamaged"/>).
+    /// </exception>
     public static bool TryGetMLKemAlgorithm(string keyText, out KeyAlgorithm algorithm)
     {
         algorithm = default;
@@ -110,6 +139,12 @@ internal static class PqcKeyText
         if (kinds.All(kind => kind == BlockKind.Other))
         {
             return false;
+        }
+
+        // Before the layout, because the blocks left of a damaged file can pass as a smaller key.
+        if (IsDamaged(keyText))
+        {
+            throw new CryptographicException(DamagedKeyTextMessage);
         }
 
         if (kinds.Contains(BlockKind.MLKem512))

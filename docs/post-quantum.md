@@ -115,6 +115,24 @@ The algorithm has no default in the library, so every caller names one. The pass
 Distribute only `publicKey` to the processes that write logs. Keep `privateKey` with the process
 or people that read them.
 
+### Damaged key files
+
+A hybrid key file holds two PEM blocks. If one of them is damaged, for example by a missing
+character or a missing `END` line, the key is rejected with a "Damaged key text" error. The same
+applies to any post-quantum key file that has something other than white space after its last block,
+or a `BEGIN` line that is not part of a complete block. RSA keys are not affected.
+
+**A hybrid file cut cleanly after its first block is accepted.** What is left is a valid ML-KEM-768
+key, and nothing in it says that a second block existed. A writer given such a public key writes
+ML-KEM-768 sessions without the P-256 protection, and the full hybrid private key does not open them.
+The first block of the matching private key does. After you copy or paste a public key, check the
+algorithm the program loaded:
+
+```csharp
+EncryptionKey key = EncryptionKey.FromPem(publicKey);
+Console.WriteLine(key.Algorithm); // MLKem768WithECDiffieHellmanP256 for a whole hybrid key
+```
+
 ## Writing and reading
 
 ```csharp

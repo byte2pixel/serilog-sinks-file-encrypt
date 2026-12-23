@@ -65,6 +65,7 @@ internal sealed class KemPrivateKey : IDisposable
     /// </summary>
     /// <returns>The key, or <c>null</c> when a block does not decrypt to the expected key type, which includes a wrong passphrase.</returns>
     /// <exception cref="NotSupportedException">Thrown when the blocks decrypt to keys no suite uses, such as ML-KEM-512.</exception>
+    /// <exception cref="CryptographicException">Thrown when the blocks decrypt but the text around them is damaged.</exception>
     public static KemPrivateKey? TryFromEncryptedPem(string keyText, string passphrase)
     {
         IReadOnlyList<PqcKeyText.PemBlock> blocks = PqcKeyText.ReadBlocks(keyText);
@@ -99,6 +100,15 @@ internal sealed class KemPrivateKey : IDisposable
             mlKem?.Dispose();
             ecdh?.Dispose();
             return null;
+        }
+
+        // Only once a block has proved to be ML-KEM: one encrypted block may also be an RSA key, and
+        // RSA key text is free to carry other content.
+        if (PqcKeyText.IsDamaged(keyText))
+        {
+            mlKem.Dispose();
+            ecdh?.Dispose();
+            throw new CryptographicException(PqcKeyText.DamagedKeyTextMessage);
         }
 
         return Own(mlKem, ecdh);

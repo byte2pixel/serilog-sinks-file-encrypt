@@ -315,6 +315,58 @@ public sealed class V3HybridTests
         ex.Message.ShouldContain("ML-KEM-768 key first");
     }
 
+    // Without the check, a damaged second block loads the private key as ML-KEM-768 alone. The
+    // encrypted form is what serilog-encrypt generate writes by default.
+    [Theory]
+    [MemberData(nameof(PqcKeys.HybridKeyDamages), MemberType = typeof(PqcKeys))]
+    public void LocalKeyProvider_RejectsADamagedHybridPrivateKey_NamingTheKeyId(string damage)
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        const string Passphrase = "correct horse";
+        (_, string plain) = CryptographicUtils.GenerateKeyPair(Hybrid);
+        (_, string encrypted) = CryptographicUtils.GenerateKeyPair(Hybrid, Passphrase);
+
+        foreach (
+            (string keyText, string? passphrase) in new[]
+            {
+                (plain, (string?)null),
+                (encrypted, Passphrase),
+            }
+        )
+        {
+            string damaged = PqcKeys.DamageHybridKey(keyText, damage);
+
+            CryptographicException ex = Should.Throw<CryptographicException>(() =>
+                new LocalKeyProvider("rotated", damaged, passphrase)
+            );
+            ex.Message.ShouldContain("'rotated'");
+            ex.Message.ShouldContain("Damaged key text");
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("correct horse")]
+    public async Task HybridKeyFilesCutAfterTheFirstBlock_WriteAndReadAsMLKem768(string? passphrase)
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(
+            Hybrid,
+            passphrase
+        );
+
+        byte[] log = WriteLog(
+            EncryptionKey.FromPem(PqcKeys.FirstBlock(publicKey)),
+            "cut",
+            _messages
+        );
+        using LocalKeyProvider keys = new("cut", PqcKeys.FirstBlock(privateKey), passphrase);
+        (string text, DecryptionResult result) = await DecryptAsync(log, keys);
+
+        text.ShouldBe(string.Concat(_messages));
+        result.Sessions.ShouldHaveSingleItem().KeyAlgorithm.ShouldBe(KeyAlgorithm.MLKem768);
+    }
+
     // Encrypted blocks hide their algorithms until they are decrypted, so the check after
     // decryption is the only guard here; unencrypted key text is checked by its OIDs first.
     [Theory]
