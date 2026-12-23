@@ -209,23 +209,31 @@ app.Run();
 // Generates a key pair whose private key is a passphrase-encrypted PKCS#8 PEM
 // (PBKDF2-SHA256, 600,000 iterations, AES-256-CBC). PEM format only.
 (string publicKey, string privateKey) CryptographicUtils.GenerateRsaKeyPair(int keySize, KeyFormat format, ReadOnlySpan<char> passphrase)
+
+// Generates PEM keys for the named algorithm (RSA-3072, ML-KEM-768, ML-KEM-1024 or the recommended
+// hybrid MLKem768WithECDiffieHellmanP256); the algorithm has no default. With a passphrase the
+// private key is encrypted as above.
+(string publicKey, string privateKey) CryptographicUtils.GenerateKeyPair(KeyAlgorithm algorithm, ReadOnlySpan<char> passphrase = default)
 ```
 
 ### Encryption Hook
 ```csharp
-// publicKey — RSA public key in XML or PEM format
+// publicKey — RSA public key in XML or PEM format, or an ML-KEM or hybrid public key PEM
 // keyId     — optional identifier embedded in every session header (max 32 bytes UTF-8); default ""
 new EncryptHooks(string publicKey, string keyId = "")
 
-// key   — EncryptionKey.FromPem / FromRsa / FromMLKem; an ML-KEM key writes the v3 format
+// key   — EncryptionKey.FromPem / FromRsa / FromMLKem / FromMLKemWithECDiffieHellman;
+//         an ML-KEM or hybrid key writes the v3 format
 new EncryptHooks(EncryptionKey key, string keyId = "")
 ```
 
-`EncryptHooks(string)` detects an ML-KEM PEM and switches to the v3 format on its own. Generate a quantum-resistant pair with `CryptographicUtils.GenerateKeyPair(KeyAlgorithm.MLKem768)` (or `MLKem1024`), and check `CryptographicUtils.IsAlgorithmSupported(KeyAlgorithm.MLKem768)` first: on a platform without ML-KEM, construction throws `PlatformNotSupportedException`. A v3 key id may be up to 255 bytes; RSA keys keep the 32-byte limit.
+`EncryptHooks(string)` detects an ML-KEM or hybrid PEM and switches to the v3 format on its own. Generate a quantum-resistant pair with `CryptographicUtils.GenerateKeyPair(KeyAlgorithm.MLKem768WithECDiffieHellmanP256)`, the recommended hybrid key described below (pure `MLKem768` and `MLKem1024` keys are also available), and check `CryptographicUtils.IsAlgorithmSupported` for the algorithm first: on a platform without ML-KEM, construction throws `PlatformNotSupportedException`. A v3 key id may be up to 255 bytes; RSA keys keep the 32-byte limit.
+
+`KeyAlgorithm.MLKem768WithECDiffieHellmanP256` is a hybrid key and the recommended choice for new keys: ML-KEM-768 and an elliptic-curve P-256 key together, so a session stays confidential while either algorithm holds. It is the IETF composite KEM MLKEM768-ECDH-P256-SHA3-256. `GenerateKeyPair` writes it as two standard PEM blocks per file, the ML-KEM-768 key first and the P-256 key second, and `EncryptHooks(string)` recognizes that text. Any other mix of ML-KEM and elliptic-curve blocks is rejected at construction with `NotSupportedException`.
 
 ### On-disk format (v2 and v3)
 
-RSA keys write v2, described below. ML-KEM keys write v3: the header is `magic(8) + version(1) + suite(2) + keyId(1 + up to 255) + extensions(2 + TLVs) + encapsulation(2 + fixed length) + keyCheck(16)`, the session key comes from HKDF-SHA256 over the ML-KEM shared secret, and frames and the seal are exactly as v2. A wrong key fails at the header through the key check.
+RSA keys write v2, described below. ML-KEM and hybrid keys write v3: the header is `magic(8) + version(1) + suite(2) + keyId(1 + up to 255) + extensions(2 + TLVs) + encapsulation(2 + fixed length) + keyCheck(16)`, the session key comes from HKDF-SHA256 over the KEM shared secret, and frames and the seal are exactly as v2. A hybrid encapsulation is the ML-KEM-768 ciphertext followed by an ephemeral P-256 public key (1,153 bytes), and its shared secret is the composite KEM's SHA3-256 combination of both halves. A wrong key fails at the header through the key check.
 
 
 Each file open starts a **session**: a header (`magic(8) + version(1) + keyId(32) + RSA-OAEP-SHA256(AES key ‖ nonce)`), followed by self-framing AES-256-GCM frames (`length(4, big-endian) + ciphertext + tag(16)`). In v2, every frame authenticates 41 bytes of associated data — the SHA-256 hash of the session header, the frame's sequence number, and a frame-type byte — so dropped, reordered, duplicated, or cross-session-spliced frames fail authentication. On clean close (`Dispose`/`Log.CloseAndFlush()`) the writer appends a 28-byte authenticated **seal record** carrying the final frame count, encrypted under a reserved nonce so it stays verifiable even if trailing frames are missing.

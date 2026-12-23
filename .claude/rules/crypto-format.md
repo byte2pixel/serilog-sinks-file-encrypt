@@ -23,12 +23,19 @@ values from memory.
   Layout after magic(8) and version `0x03`: suite id (u16 BE) | key id length (u8) + UTF-8 key id
   (up to 255 bytes) | extensions length (u16) + TLVs (type u16 BE, length u16 BE; type high bit
   `0x8000` = critical) | encapsulation length (u16, must equal the suite's fixed length) |
-  encapsulation | key check (16). Suites: `0x0101` ML-KEM-768, `0x0102` ML-KEM-1024; `0x0001`
-  RSA-OAEP is reserved and never emitted. `prefixHash = SHA-256(header through the encapsulation)`;
+  encapsulation | key check (16). Suites: `0x0101` ML-KEM-768, `0x0102` ML-KEM-1024, `0x0201`
+  hybrid ML-KEM-768 + P-256; `0x0001` RSA-OAEP is reserved and never emitted. `prefixHash = SHA-256(header through the encapsulation)`;
   `HKDF-SHA256(KEM secret, empty salt, "serilog-sinks-file-encrypt/v3" + prefixHash, 60 bytes)` yields
   the AES-256 key (32), the 12-byte starting nonce and the key check (16). The AAD hash is the
   SHA-256 of the full header. RSA keys keep writing v2 byte-identically; the writer picks the
   version from the key's algorithm, so `CurrentFormatVersion` stays the RSA version.
+- **Suite `0x0201`** is the IETF composite KEM MLKEM768-ECDH-P256-SHA3-256
+  (draft-ietf-lamps-pq-composite-kem): encapsulation = ML-KEM-768 ciphertext (1088) | ephemeral
+  P-256 point, uncompressed `0x04 | X | Y` (65); KEM secret =
+  `SHA3-256(ML-KEM secret | ECDH x-coordinate | ephemeral point | recipient point | "MLKEM768-P256")`.
+  `CompositeKem` (Core `KeyProtection/`) holds the combiner; the draft's combiner example and test
+  vector pin it. Key files hold two PEM blocks, the ML-KEM-768 key first and the P-256 key second;
+  any other layout is rejected.
 
 ## Invariants that are easy to break
 

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Serilog.Sinks.File.Decrypt.Interfaces;
 using Serilog.Sinks.File.Decrypt.Models;
 using Serilog.Sinks.File.Encrypt;
+using Serilog.Sinks.File.Encrypt.KeyProtection;
 using Serilog.Sinks.File.Encrypt.Models;
 
 namespace Serilog.Sinks.File.Decrypt;
@@ -9,13 +10,19 @@ namespace Serilog.Sinks.File.Decrypt;
 /// <summary>
 /// The <see cref="LocalKeyProvider"/> class implements <see cref="IKeyProvider"/> and
 /// <see cref="IKemKeyProvider"/> over a local in-memory cache of private keys: RSA keys unwrap the
-/// session keys of v1 and v2 logs, and ML-KEM keys decapsulate those of v3 logs. One key id can hold
-/// an RSA key and an ML-KEM key at once, so a key rotated from RSA to ML-KEM keeps its id.
+/// session keys of v1 and v2 logs, and ML-KEM and hybrid ML-KEM-768 + P-256 keys decapsulate those of
+/// v3 logs. One key id can hold an RSA key and one ML-KEM or hybrid key at once, so a key rotated from
+/// RSA to a post-quantum key keeps its id.
 /// </summary>
+/// <remarks>
+/// A hybrid private key is two PKCS#8 PEM blocks in one text, the ML-KEM-768 key first and the P-256
+/// key second, as <see cref="CryptographicUtils.GenerateKeyPair"/> writes it; with a passphrase both
+/// blocks are <c>ENCRYPTED PRIVATE KEY</c> blocks under that passphrase.
+/// </remarks>
 public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposable
 {
     private readonly Dictionary<string, RSA> _rsaKeyCache = [];
-    private readonly Dictionary<string, (KeyAlgorithm Algorithm, MLKem Key)> _kemKeyCache = [];
+    private readonly Dictionary<string, KemPrivateKey> _kemKeyCache = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a dictionary of key IDs
@@ -24,18 +31,19 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     /// </summary>
     /// <param name="keyMap">A dictionary mapping key IDs to their corresponding private keys in string format.
     /// The keys in the dictionary represent the key IDs that will be used to look up the keys for decryption,
-    /// and the values are RSA private keys (XML or PEM) or ML-KEM private keys (PKCS#8 PEM).
+    /// and the values are RSA private keys (XML or PEM), ML-KEM private keys (PKCS#8 PEM) or hybrid
+    /// ML-KEM-768 + P-256 private keys (two PKCS#8 PEM blocks).
     /// </param>
     /// <exception cref="ArgumentNullException">Thrown if the provided keyMap is null.</exception>
     /// <exception cref="ArgumentException">Thrown if the provided keyMap is empty</exception>
     /// <exception cref="CryptographicException">Thrown if any of the keys in the keyMap are invalid or cannot be parsed.</exception>
-    /// <exception cref="PlatformNotSupportedException">Thrown if a key is ML-KEM and this platform has no ML-KEM support.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown if a key is ML-KEM or hybrid and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(Dictionary<string, string> keyMap)
         : this(keyMap, passphrase: null) { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a dictionary of key IDs
-    /// and their corresponding RSA or ML-KEM private keys, where keys may be passphrase-encrypted PKCS#8 PEM
+    /// and their corresponding RSA, ML-KEM or hybrid private keys, where keys may be passphrase-encrypted PKCS#8 PEM
     /// (<c>ENCRYPTED PRIVATE KEY</c> blocks). The same passphrase is applied to every encrypted key
     /// in the map; unencrypted keys ignore it.
     /// </summary>
@@ -44,7 +52,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     /// <exception cref="ArgumentNullException">Thrown if the provided keyMap is null.</exception>
     /// <exception cref="ArgumentException">Thrown if the provided keyMap is empty</exception>
     /// <exception cref="CryptographicException">Thrown if any key is invalid, encrypted without a passphrase, or the passphrase is wrong.</exception>
-    /// <exception cref="PlatformNotSupportedException">Thrown if a key is ML-KEM and this platform has no ML-KEM support.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown if a key is ML-KEM or hybrid and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(Dictionary<string, string> keyMap, string? passphrase)
     {
         ArgumentNullException.ThrowIfNull(keyMap);
@@ -62,15 +70,15 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     /// <summary>
     /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class from private keys of any
     /// supported algorithm. Unlike the dictionary overloads, the same key id may appear twice, once with
-    /// an RSA key and once with an ML-KEM key. Keys are PEM text; ML-KEM keys are PKCS#8 and may be
-    /// passphrase-encrypted like RSA keys.
+    /// an RSA key and once with an ML-KEM or hybrid key. Keys are PEM text; ML-KEM and hybrid keys are
+    /// PKCS#8 and may be passphrase-encrypted like RSA keys.
     /// </summary>
     /// <param name="keys">Pairs of key ID and private key text.</param>
     /// <param name="passphrase">The passphrase for encrypted keys, or null when no key is encrypted.</param>
     /// <exception cref="ArgumentNullException">Thrown if <paramref name="keys"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown if <paramref name="keys"/> is empty, or holds two keys of the same algorithm under one key ID.</exception>
+    /// <exception cref="ArgumentException">Thrown if <paramref name="keys"/> is empty, or holds two RSA keys, or two ML-KEM or hybrid keys, under one key ID.</exception>
     /// <exception cref="CryptographicException">Thrown if a key is invalid, encrypted without a passphrase, or the passphrase is wrong.</exception>
-    /// <exception cref="PlatformNotSupportedException">Thrown if a key is ML-KEM and this platform has no ML-KEM support.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown if a key is ML-KEM or hybrid and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(IEnumerable<KeyValuePair<string, string>> keys, string? passphrase)
     {
         ArgumentNullException.ThrowIfNull(keys);
@@ -86,33 +94,34 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a single RSA or ML-KEM key.
+    /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a single RSA, ML-KEM or hybrid key.
     /// </summary>
     /// <param name="keyId">The key id associated with the private key.</param>
-    /// <param name="privateKey">The private key: RSA in XML or PEM format, or ML-KEM as PKCS#8 PEM.</param>
+    /// <param name="privateKey">The private key: RSA in XML or PEM format, ML-KEM as PKCS#8 PEM, or a hybrid key as two PKCS#8 PEM blocks.</param>
     /// <exception cref="CryptographicException">Thrown if the key is invalid or cannot be parsed.</exception>
-    /// <exception cref="PlatformNotSupportedException">Thrown if the key is ML-KEM and this platform has no ML-KEM support.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown if the key is ML-KEM or hybrid and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(string keyId, string privateKey)
         : this(keyId, privateKey, passphrase: null) { }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a single RSA or ML-KEM key
-    /// that may be a passphrase-encrypted PKCS#8 PEM (<c>ENCRYPTED PRIVATE KEY</c> block).
+    /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a single RSA, ML-KEM or hybrid key
+    /// that may be passphrase-encrypted PKCS#8 PEM (<c>ENCRYPTED PRIVATE KEY</c> blocks).
     /// An unencrypted key ignores the passphrase.
     /// </summary>
     /// <param name="keyId">The key id associated with the private key.</param>
-    /// <param name="privateKey">The private key: RSA in XML or PEM format, or ML-KEM as PKCS#8 PEM, optionally encrypted.</param>
+    /// <param name="privateKey">The private key: RSA in XML or PEM format, ML-KEM as PKCS#8 PEM, or a hybrid key as two PKCS#8 PEM blocks, optionally encrypted.</param>
     /// <param name="passphrase">The passphrase for an encrypted key, or null when the key is unencrypted.</param>
     /// <exception cref="CryptographicException">Thrown if the key is invalid, encrypted without a passphrase, or the passphrase is wrong.</exception>
-    /// <exception cref="PlatformNotSupportedException">Thrown if the key is ML-KEM and this platform has no ML-KEM support.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown if the key is ML-KEM or hybrid and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(string keyId, string privateKey, string? passphrase)
     {
         AddKey(keyId, privateKey, passphrase);
     }
 
     /// <summary>
-    /// Imports a private key into the cache that matches its algorithm. An ML-KEM PKCS#8 key is
-    /// recognized by its OID; an encrypted key hides its OID, so RSA is tried first and ML-KEM second.
+    /// Imports a private key into the cache that matches its algorithm. An ML-KEM or hybrid PKCS#8 key
+    /// is recognized by its OIDs. An encrypted key hides its OID: two encrypted blocks are a hybrid key,
+    /// and for one block RSA is tried first and ML-KEM second.
     /// </summary>
     private void AddKey(string keyId, string privateKey, string? passphrase)
     {
@@ -129,7 +138,13 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
 
         if (isMLKem)
         {
-            AddKemKey(keyId, algorithm, ImportMLKem(keyId, privateKey));
+            AddKemKey(keyId, ImportKem(keyId, privateKey, algorithm));
+            return;
+        }
+
+        if (passphrase is not null && PqcKeyText.IsEncryptedKeyPair(privateKey))
+        {
+            AddKemKey(keyId, ImportEncryptedHybrid(keyId, privateKey, passphrase));
             return;
         }
 
@@ -152,7 +167,18 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
             rsaFailure = ex;
         }
 
-        MLKem? kem = MLKem.IsSupported ? TryImportEncryptedMLKem(privateKey, passphrase) : null;
+        KemPrivateKey? kem;
+        try
+        {
+            kem = MLKem.IsSupported
+                ? KemPrivateKey.TryFromEncryptedPem(privateKey, passphrase)
+                : null;
+        }
+        catch (NotSupportedException ex)
+        {
+            throw new CryptographicException($"Invalid key for key ID '{keyId}': {ex.Message}", ex);
+        }
+
         if (kem is null)
         {
             string platform = MLKem.IsSupported
@@ -164,78 +190,84 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
             );
         }
 
-        AddKemKey(
-            keyId,
-            kem.Algorithm == MLKemAlgorithm.MLKem768
-                ? KeyAlgorithm.MLKem768
-                : KeyAlgorithm.MLKem1024,
-            kem
-        );
+        AddKemKey(keyId, kem);
     }
 
-    private void AddKemKey(string keyId, KeyAlgorithm algorithm, MLKem key)
+    private void AddKemKey(string keyId, KemPrivateKey key)
     {
-        if (!_kemKeyCache.TryAdd(keyId, (algorithm, key)))
+        if (!_kemKeyCache.TryAdd(keyId, key))
         {
             key.Dispose();
-            throw new ArgumentException($"An ML-KEM key for key ID '{keyId}' was already added.");
+            throw new ArgumentException(
+                $"An ML-KEM or hybrid key for key ID '{keyId}' was already added."
+            );
         }
     }
 
-    private static MLKem ImportMLKem(string keyId, string privateKey)
+    private static KemPrivateKey ImportKem(string keyId, string privateKey, KeyAlgorithm algorithm)
     {
-        if (!privateKey.Contains("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal))
+        string kind = Describe(algorithm);
+        if (!PqcKeyText.ReadBlocks(privateKey).All(block => block.IsPrivate))
         {
             throw new CryptographicException(
-                $"Invalid ML-KEM key for key ID '{keyId}': a private key (PKCS#8) is required, not a public key."
+                $"Invalid {kind} key for key ID '{keyId}': a private key (PKCS#8) is required, not a public key."
             );
         }
 
-        if (!MLKem.IsSupported)
-        {
-            throw new PlatformNotSupportedException(
-                "ML-KEM keys are not supported on this platform. ML-KEM needs Windows 11 24H2 / Windows Server 2025 or Linux with OpenSSL 3.5+; macOS is not supported."
-            );
-        }
-
+        RequireSupport(algorithm, kind);
         try
         {
-#pragma warning disable SYSLIB5006 // PEM import is experimental in .NET 10; the key bytes are pinned by tests.
-            return MLKem.ImportFromPem(privateKey);
-#pragma warning restore SYSLIB5006
+            return KemPrivateKey.FromPem(privateKey, algorithm);
         }
         catch (Exception ex)
-            when (ex is CryptographicException or ArgumentException
+            when (ex is CryptographicException or ArgumentException or NotSupportedException
                 || ex.GetType().Name.Contains("CryptographicException")
             )
         {
             throw new CryptographicException(
-                $"Invalid ML-KEM key for key ID '{keyId}': {ex.Message}",
+                $"Invalid {kind} key for key ID '{keyId}': {ex.Message}",
                 ex
             );
         }
     }
 
-    private static MLKem? TryImportEncryptedMLKem(string privateKey, string passphrase)
+    private static KemPrivateKey ImportEncryptedHybrid(
+        string keyId,
+        string privateKey,
+        string passphrase
+    )
     {
+        const KeyAlgorithm Hybrid = KeyAlgorithm.MLKem768WithECDiffieHellmanP256;
+        string kind = Describe(Hybrid);
+        RequireSupport(Hybrid, kind);
         try
         {
-#pragma warning disable SYSLIB5006 // PEM import is experimental in .NET 10; the key bytes are pinned by tests.
-            MLKem key = MLKem.ImportFromEncryptedPem(privateKey, passphrase);
-#pragma warning restore SYSLIB5006
-            return
-                key.Algorithm == MLKemAlgorithm.MLKem768
-                || key.Algorithm == MLKemAlgorithm.MLKem1024
-                ? key
-                : throw new CryptographicException("ML-KEM-512 keys are not supported.");
+            return KemPrivateKey.TryFromEncryptedPem(privateKey, passphrase)
+                ?? throw new CryptographicException(
+                    $"Invalid {kind} key for key ID '{keyId}': its two encrypted blocks did not decrypt to an ML-KEM-768 key and a P-256 key; check the passphrase."
+                );
         }
-        catch (Exception ex)
-            when (ex is CryptographicException or ArgumentException
-                || ex.GetType().Name.Contains("CryptographicException")
-            )
+        catch (NotSupportedException ex)
         {
-            // Not an ML-KEM key, or a wrong passphrase: the caller reports it together with the RSA failure.
-            return null;
+            throw new CryptographicException(
+                $"Invalid {kind} key for key ID '{keyId}': {ex.Message}",
+                ex
+            );
+        }
+    }
+
+    private static string Describe(KeyAlgorithm algorithm) =>
+        algorithm == KeyAlgorithm.MLKem768WithECDiffieHellmanP256
+            ? "hybrid ML-KEM-768 + P-256"
+            : "ML-KEM";
+
+    private static void RequireSupport(KeyAlgorithm algorithm, string kind)
+    {
+        if (!CryptographicUtils.IsAlgorithmSupported(algorithm))
+        {
+            throw new PlatformNotSupportedException(
+                $"{kind} keys are not supported on this platform. ML-KEM needs Windows 11 24H2 / Windows Server 2025 or Linux with OpenSSL 3.5+; macOS is not supported."
+            );
         }
     }
 
@@ -335,14 +367,14 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     }
 
     /// <summary>
-    /// Decapsulates the encapsulation of a v3 session with the ML-KEM private key for the request's key ID.
+    /// Decapsulates the encapsulation of a v3 session with the ML-KEM or hybrid private key for the request's key ID.
     /// </summary>
     /// <param name="request">The key id, algorithm and encapsulation from the session header.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The 32-byte shared secret. A key that does not belong to the log yields an unrelated secret, not an error.</returns>
+    /// <returns>The 32-byte shared secret; for a hybrid key, the combined secret of both halves. A key that does not belong to the log yields an unrelated secret, not an error.</returns>
     /// <exception cref="ArgumentNullException">Thrown if <paramref name="request"/> is null.</exception>
-    /// <exception cref="InvalidOperationException">Thrown if there is no ML-KEM private key for the key ID.</exception>
-    /// <exception cref="CryptographicException">Thrown if the key's algorithm differs from the request's, or decapsulation fails.</exception>
+    /// <exception cref="InvalidOperationException">Thrown if there is no ML-KEM or hybrid private key for the key ID.</exception>
+    /// <exception cref="CryptographicException">Thrown if the key's algorithm differs from the request's, the encapsulation has the wrong length, or its elliptic-curve point is invalid.</exception>
     public Task<byte[]> DecapsulateAsync(
         KemDecapsulationRequest request,
         CancellationToken cancellationToken = default
@@ -350,30 +382,28 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!_kemKeyCache.TryGetValue(request.KeyId, out (KeyAlgorithm Algorithm, MLKem Key) entry))
+        if (!_kemKeyCache.TryGetValue(request.KeyId, out KemPrivateKey? key))
         {
             throw new InvalidOperationException(
                 $"No ML-KEM private key found for KeyId: '{request.KeyId}'."
             );
         }
 
-        if (entry.Algorithm != request.Algorithm)
+        if (key.Suite.Algorithm != request.Algorithm)
         {
             throw new CryptographicException(
-                $"The ML-KEM key for KeyId '{request.KeyId}' is {entry.Algorithm}, but the log was written with {request.Algorithm}."
+                $"The ML-KEM key for KeyId '{request.KeyId}' is {key.Suite.Algorithm}, but the log was written with {request.Algorithm}."
             );
         }
 
-        byte[] sharedSecret = new byte[EncryptionConstants.SessionKeyLength];
-        entry.Key.Decapsulate(request.Encapsulation.Span, sharedSecret);
-        return Task.FromResult(sharedSecret);
+        return Task.FromResult(key.Decapsulate(request.Encapsulation.Span));
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
         DisposeRsaKeys();
-        foreach ((KeyAlgorithm _, MLKem key) in _kemKeyCache.Values)
+        foreach (KemPrivateKey key in _kemKeyCache.Values)
         {
             key.Dispose();
         }

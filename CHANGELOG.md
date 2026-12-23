@@ -18,11 +18,19 @@ resist a future quantum attacker who recorded the files. Requires a platform wit
 (.NET 10 with Windows 11 or OpenSSL 3.5+); elsewhere construction throws `PlatformNotSupportedException`.
 
 - New `EncryptionKey` (`FromPem`, `FromRsa`, `FromMLKem`) with `EncryptHooks` and `LogWriter` overloads. `EncryptHooks(string)` detects an ML-KEM PEM on its own.
-- New `KeyAlgorithm` enum, `CryptographicUtils.GenerateKeyPair` (optional passphrase) and `CryptographicUtils.IsAlgorithmSupported`.
+- New `KeyAlgorithm` enum, `CryptographicUtils.GenerateKeyPair` (the algorithm has no default, so every caller names one; the passphrase is optional) and `CryptographicUtils.IsAlgorithmSupported`.
 - New `IKemKeyProvider` and `KemDecapsulationRequest`; `LocalKeyProvider` implements it, loads plain and encrypted PKCS#8 ML-KEM keys, and can hold an RSA and an ML-KEM key under one key id. `DecryptionOptions.KemKeyProvider` is new, `SessionResult.KeyAlgorithm` reports the algorithm.
 - The v3 header carries a key check, so a wrong key fails at the header, not on the first frame. Frames and the seal are exactly as v2.
 - RSA keys keep writing v2, byte-identical to 6.x. A reader reads v1, v2 and v3 files, including one file holding all three.
 - The 0x0001 RSA-OAEP suite id is reserved in v3 and never emitted; unknown suites and unknown critical header extensions are rejected.
+
+#### Hybrid ML-KEM-768 + P-256 keys ([#141](https://github.com/byte2pixel/serilog-sinks-file-encrypt/issues/141))
+
+A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session stays confidential while either algorithm holds. It is the IETF composite KEM MLKEM768-ECDH-P256-SHA3-256 (draft-ietf-lamps-pq-composite-kem), built from .NET 10 primitives and checked against the draft's test vectors and .NET 11's `CompositeMLKem`, and it writes v3 sessions with suite `0x0201`. It needs ML-KEM and SHA-3, which the same platforms provide. It is the recommended key type for new logs; pure ML-KEM-768 and ML-KEM-1024 keys remain available where a policy asks for ML-KEM alone.
+
+- New `KeyAlgorithm.MLKem768WithECDiffieHellmanP256`. `CryptographicUtils.GenerateKeyPair` writes a hybrid key as two standard PEM blocks per file, the ML-KEM-768 key first and the P-256 key second, each passphrase-encrypted when a passphrase is given.
+- `EncryptionKey.FromPem` and `EncryptHooks(string)` recognize the two-block key text, and the new `EncryptionKey.FromMLKemWithECDiffieHellman` takes the two keys directly. Any other mix of ML-KEM and elliptic-curve blocks (another curve, ML-KEM-1024, the other order, a third block) is rejected at construction with `NotSupportedException`.
+- `LocalKeyProvider` loads plain and passphrase-encrypted hybrid private keys. A key with either half wrong fails at the session header.
 
 ### ⚠️ Breaking Changes
 

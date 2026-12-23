@@ -49,14 +49,14 @@ public class EncryptHooks : FileLifecycleHooks
     /// <summary>
     /// Creates a new instance of <see cref="EncryptHooks"/> with the provided public key, RSA or ML-KEM.
     /// </summary>
-    /// <param name="publicKey">The public key: RSA in XML or PEM format, or an ML-KEM-768 or ML-KEM-1024 PEM. Use <see cref="CryptographicUtils.GenerateRsaKeyPair(int, KeyFormat)"/> to generate keys.</param>
-    /// <param name="keyId">Optional key ID to include in the header for key rotation. Default is an empty string. Max 32 bytes for RSA keys (v2) and 255 bytes for ML-KEM keys (v3).</param>
+    /// <param name="publicKey">The public key: RSA in XML or PEM format, an ML-KEM-768 or ML-KEM-1024 PEM, or a hybrid ML-KEM-768 + P-256 key as two PEM blocks (the ML-KEM-768 key, then the P-256 key). Use <see cref="CryptographicUtils.GenerateKeyPair(KeyAlgorithm, ReadOnlySpan{char})"/> to generate keys.</param>
+    /// <param name="keyId">Optional key ID to include in the header for key rotation. Default is an empty string. Max 32 bytes for RSA keys (v2) and 255 bytes for ML-KEM and hybrid keys (v3).</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="publicKey"/> or <paramref name="keyId"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="publicKey"/> is empty or whitespace, or when <paramref name="keyId"/> exceeds the key's limit (32 bytes for RSA, 255 for ML-KEM) when UTF-8 encoded.</exception>
-    /// <exception cref="NotSupportedException">Thrown when <paramref name="publicKey"/> is an ML-KEM-512 key, which is not supported.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="publicKey"/> is empty or whitespace, or when <paramref name="keyId"/> exceeds the key's limit (32 bytes for RSA, 255 for ML-KEM and hybrid keys) when UTF-8 encoded.</exception>
+    /// <exception cref="NotSupportedException">Thrown when <paramref name="publicKey"/> is an ML-KEM-512 key, or holds ML-KEM or elliptic-curve PEM blocks in any other layout than a single ML-KEM key or the hybrid pair.</exception>
     /// <exception cref="FormatException">Thrown when <paramref name="publicKey"/> is in an invalid format.</exception>
     /// <exception cref="CryptographicException">Thrown when the key format is invalid, cannot be parsed, or is too small.</exception>
-    /// <exception cref="PlatformNotSupportedException">Thrown when <paramref name="publicKey"/> is an ML-KEM key and this platform has no ML-KEM support.</exception>
+    /// <exception cref="PlatformNotSupportedException">Thrown when <paramref name="publicKey"/> is an ML-KEM or hybrid key and this platform has no ML-KEM support.</exception>
     /// <remarks>
     /// The public key is loaded and validated during construction.
     /// </remarks>
@@ -76,10 +76,10 @@ public class EncryptHooks : FileLifecycleHooks
 
     /// <summary>
     /// Creates a new instance of <see cref="EncryptHooks"/> from an <see cref="EncryptionKey"/>,
-    /// which can be an RSA or an ML-KEM public key.
+    /// which can be an RSA, ML-KEM or hybrid ML-KEM + P-256 public key.
     /// </summary>
     /// <param name="key">The public key that protects each session.</param>
-    /// <param name="keyId">Optional key ID to include in the header for key rotation. Default is an empty string. Max 32 bytes for RSA keys (v2) and 255 bytes for ML-KEM keys (v3).</param>
+    /// <param name="keyId">Optional key ID to include in the header for key rotation. Default is an empty string. Max 32 bytes for RSA keys (v2) and 255 bytes for ML-KEM and hybrid keys (v3).</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="key"/> or <paramref name="keyId"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="keyId"/> is longer than the key's format allows when UTF-8 encoded.</exception>
     // A bare null literal binds to both overloads, so callers cast it; the overloads otherwise never clash.
@@ -109,8 +109,8 @@ public class EncryptHooks : FileLifecycleHooks
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(publicKey);
 
-        // ML-KEM keys are recognized by their PEM contents; everything else is an RSA key, which
-        // is parsed once per distinct key text and then shared.
+        // ML-KEM and hybrid keys are recognized by their PEM contents; everything else is an RSA key,
+        // which is parsed once per distinct key text and then shared.
         return PqcKeyText.TryGetMLKemAlgorithm(publicKey, out _)
             ? EncryptionKey.FromPem(publicKey)
             : EncryptionKey.FromRsa(_rsaCache.GetOrAdd(publicKey, CreateRsaFromString));

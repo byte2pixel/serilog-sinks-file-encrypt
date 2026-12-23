@@ -310,6 +310,8 @@ public static class CryptographicUtils
     /// Returns whether this platform can generate and use keys of <paramref name="algorithm"/>.
     /// RSA is always available. ML-KEM needs .NET 10 and an OS crypto library with ML-KEM:
     /// Windows 11 24H2 or Windows Server 2025, or Linux with OpenSSL 3.5 or later. macOS is not supported.
+    /// The hybrid <see cref="KeyAlgorithm.MLKem768WithECDiffieHellmanP256"/> also needs SHA-3, which the
+    /// same platforms provide.
     /// </summary>
     /// <param name="algorithm">The algorithm to check.</param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="algorithm"/> is not a defined value.</exception>
@@ -318,6 +320,8 @@ public static class CryptographicUtils
         {
             KeyAlgorithm.Rsa => true,
             KeyAlgorithm.MLKem768 or KeyAlgorithm.MLKem1024 => MLKem.IsSupported,
+            KeyAlgorithm.MLKem768WithECDiffieHellmanP256 => MLKem.IsSupported
+                && SHA3_256.IsSupported,
             _ => throw new ArgumentOutOfRangeException(nameof(algorithm), algorithm, null),
         };
 
@@ -325,8 +329,16 @@ public static class CryptographicUtils
     /// Generates a key pair for <paramref name="algorithm"/> as PEM text. RSA keys are 3072 bits and use
     /// the encodings of <c>GenerateRsaKeyPair</c> (PKCS#1, or an encrypted PKCS#8 private key with a passphrase). ML-KEM keys
     /// use a SubjectPublicKeyInfo public key and a PKCS#8 private key in seed form, the compact standard encoding.
+    /// A hybrid <see cref="KeyAlgorithm.MLKem768WithECDiffieHellmanP256"/> key is two freshly generated keys
+    /// in two PEM blocks per file, the ML-KEM-768 key first and the P-256 key second, each in the same
+    /// standard encodings (and each encrypted with the passphrase when one is given), so standard tools
+    /// can read either block.
     /// </summary>
-    /// <param name="algorithm">The key algorithm. ML-KEM keys write the v3 format; RSA keys write v2.</param>
+    /// <param name="algorithm">
+    /// The key algorithm. ML-KEM and hybrid keys write the v3 format; RSA keys write v2. For new keys,
+    /// <see cref="KeyAlgorithm.MLKem768WithECDiffieHellmanP256"/> is the recommended choice. There is
+    /// no default, so a later change of recommendation never changes what existing code generates.
+    /// </param>
     /// <param name="passphrase">
     /// When not empty, the private key is encrypted as a PKCS#8 <c>ENCRYPTED PRIVATE KEY</c> block
     /// (PBKDF2-SHA256, 600,000 iterations, AES-256-CBC). Keep a private key on disk encrypted.
@@ -335,7 +347,7 @@ public static class CryptographicUtils
     /// <exception cref="PlatformNotSupportedException">Thrown when <see cref="IsAlgorithmSupported"/> is false for <paramref name="algorithm"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="algorithm"/> is not a defined value.</exception>
     public static (string publicKey, string privateKey) GenerateKeyPair(
-        KeyAlgorithm algorithm = KeyAlgorithm.Rsa,
+        KeyAlgorithm algorithm,
         ReadOnlySpan<char> passphrase = default
     )
     {
@@ -353,8 +365,14 @@ public static class CryptographicUtils
             );
         }
 
+        PbeParameters pbe = new(
+            PbeEncryptionAlgorithm.Aes256Cbc,
+            HashAlgorithmName.SHA256,
+            iterationCount: 600_000
+        );
+
         using MLKem key = MLKem.GenerateKey(
-            algorithm == KeyAlgorithm.MLKem768 ? MLKemAlgorithm.MLKem768 : MLKemAlgorithm.MLKem1024
+            algorithm == KeyAlgorithm.MLKem1024 ? MLKemAlgorithm.MLKem1024 : MLKemAlgorithm.MLKem768
         );
 
         // The PEM export methods are experimental in .NET 10 (SYSLIB5006); the key bytes they
@@ -363,16 +381,22 @@ public static class CryptographicUtils
         string publicKey = key.ExportSubjectPublicKeyInfoPem();
         string privateKey = passphrase.IsEmpty
             ? key.ExportPkcs8PrivateKeyPem()
-            : key.ExportEncryptedPkcs8PrivateKeyPem(
-                passphrase,
-                new PbeParameters(
-                    PbeEncryptionAlgorithm.Aes256Cbc,
-                    HashAlgorithmName.SHA256,
-                    iterationCount: 600_000
-                )
-            );
+            : key.ExportEncryptedPkcs8PrivateKeyPem(passphrase, pbe);
 #pragma warning restore SYSLIB5006
-        return (publicKey, privateKey);
+        if (algorithm != KeyAlgorithm.MLKem768WithECDiffieHellmanP256)
+        {
+            return (publicKey, privateKey);
+        }
+
+        // The composite draft forbids reusing either half in another key, so both are generated here.
+        using ECDiffieHellman ecdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        string ecdhPrivateKey = passphrase.IsEmpty
+            ? ecdh.ExportPkcs8PrivateKeyPem()
+            : ecdh.ExportEncryptedPkcs8PrivateKeyPem(passphrase, pbe);
+        return (
+            publicKey + "\n" + ecdh.ExportSubjectPublicKeyInfoPem(),
+            privateKey + "\n" + ecdhPrivateKey
+        );
     }
 
     private static RSA CreateValidatedRsa(int keySize)

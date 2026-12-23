@@ -41,14 +41,14 @@ internal static class EncryptionConstants
 
     /// <summary>
     /// The v3 on-disk format: a self-describing header (suite id, variable-length key id, extensions,
-    /// KEM encapsulation, key check) for post-quantum ML-KEM keys. Frames and the seal are exactly
+    /// KEM encapsulation, key check) for post-quantum ML-KEM and hybrid keys. Frames and the seal are exactly
     /// as in v2, with the associated data hashing the full v3 header.
     /// </summary>
     public const byte FormatVersionV3 = 3;
 
     /// <summary>
     /// The format version the writer emits for RSA keys. RSA keys keep writing v2 so that existing
-    /// readers can still read their logs; ML-KEM keys write <see cref="FormatVersionV3"/>.
+    /// readers can still read their logs; ML-KEM and hybrid keys write <see cref="FormatVersionV3"/>.
     /// </summary>
     public const byte CurrentFormatVersion = FormatVersionV2;
 

@@ -8,7 +8,7 @@ namespace Serilog.Sinks.File.Encrypt;
 
 /// <summary>
 /// A stream wrapper that encrypts log data before writing it to the underlying stream.
-/// Uses a hybrid encryption scheme: RSA or ML-KEM for session key protection (once per session),
+/// Uses a hybrid encryption scheme: RSA, ML-KEM or hybrid ML-KEM + P-256 for session key protection (once per session),
 /// AES-GCM for data encryption (per message).
 /// </summary>
 public sealed class LogWriter : Stream
@@ -69,12 +69,12 @@ public sealed class LogWriter : Stream
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="LogWriter"/> class for an RSA or ML-KEM public key.
-    /// RSA keys write the v2 format and ML-KEM keys write the v3 format.
+    /// Initializes a new instance of the <see cref="LogWriter"/> class for an RSA, ML-KEM or hybrid public key.
+    /// RSA keys write the v2 format; ML-KEM and hybrid keys write the v3 format.
     /// </summary>
     /// <param name="inner">The underlying stream to which encrypted log data will be written.</param>
     /// <param name="key">The public key that protects each session's AES key.</param>
-    /// <param name="keyId">The key ID written to each session header. Max 32 bytes for RSA keys and 255 bytes for ML-KEM keys.</param>
+    /// <param name="keyId">The key ID written to each session header. Max 32 bytes for RSA keys and 255 bytes for ML-KEM and hybrid keys.</param>
     /// <exception cref="ArgumentNullException">Thrown if the inner stream, the key or the key ID is null.</exception>
     public LogWriter(Stream inner, EncryptionKey key, string keyId = "")
     {

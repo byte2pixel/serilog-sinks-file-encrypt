@@ -15,8 +15,8 @@ public sealed record DecryptionOptions
     public IKeyProvider? KeyProvider { get; init; }
 
     /// <summary>
-    /// The <see cref="IKemKeyProvider"/> that decapsulates the secret of ML-KEM sessions (v3).
-    /// Set it when the log may hold ML-KEM sessions. <see cref="LocalKeyProvider"/> implements both
+    /// The <see cref="IKemKeyProvider"/> that decapsulates the secret of ML-KEM and hybrid sessions (v3).
+    /// Set it when the log may hold such sessions. <see cref="LocalKeyProvider"/> implements both
     /// provider interfaces, so one instance can serve a log that mixes RSA and ML-KEM sessions.
     /// </summary>
     public IKemKeyProvider? KemKeyProvider { get; init; }

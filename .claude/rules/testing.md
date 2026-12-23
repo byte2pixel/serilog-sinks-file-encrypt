@@ -17,12 +17,14 @@ paths:
     scenarios never require touching the frozen fixtures.
   - `TestUtils` — misc helpers.
 
-## Frozen v1 and v2 fixtures (critical)
+## Frozen format fixtures (critical)
 
 `tests/Serilog.Sinks.File.Decrypt.Tests/Fixtures/v1/` pins the v1 on-disk format as written
 by the shipping v5.x writer. `Fixtures/v2/` pins the v2 format as written by the v6.0.0 writer
-and is tested by `V2FixtureTests.cs`, with the same rules. Full policy in the `README.md` in
-each folder. Rules:
+and is tested by `V2FixtureTests.cs`. `Fixtures/v3/` pins the v3 ML-KEM suites (`V3FixtureTests.cs`)
+and `Fixtures/v3-hybrid/` the hybrid ML-KEM-768 + P-256 suite (`V3HybridFixtureTests.cs`), each as
+written by the commit that added the folder. All follow the same rules. Full policy in the
+`README.md` in each folder. Rules:
 
 - **Never regenerate, edit, re-encode, or reformat any file there.** If regeneration is ever
   truly needed, it must be done from the commit that wrote that folder, which its README names
@@ -36,6 +38,10 @@ each folder. Rules:
 
 New fixtures for the **current** format are fine — generate them with the current writer and
 commit them alongside an `.expected.txt`, following the v1 folder's naming pattern.
+
+`tests/Serilog.Sinks.File.Encrypt.Tests/Vectors/` holds hybrid-suite known-answer vectors made by
+other implementations (`CompositeKemTests.cs`). They are frozen the same way: never regenerate
+or edit them, and add a new file for new vectors.
 
 ## Running tests
 

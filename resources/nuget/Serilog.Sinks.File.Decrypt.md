@@ -227,7 +227,7 @@ public class AzureKeyVaultProvider : IKeyProvider
 }
 ```
 
-For ML-KEM (v3) files, implement `IKemKeyProvider` instead and set `DecryptionOptions.KemKeyProvider`. It receives a `KemDecapsulationRequest` (key id, algorithm and the encapsulation from the header) and returns the shared secret. `LocalKeyProvider` implements both interfaces, so one instance can hold an RSA and an ML-KEM key under the same key id. Set at least one of `KeyProvider` and `KemKeyProvider`; `SessionResult.KeyAlgorithm` reports which algorithm protected each session.
+For ML-KEM (v3) files, implement `IKemKeyProvider` instead and set `DecryptionOptions.KemKeyProvider`. It receives a `KemDecapsulationRequest` (key id, algorithm and the encapsulation from the header) and returns the shared secret; for the hybrid ML-KEM-768 + P-256 algorithm that is the composite KEM's combined secret of both halves. `LocalKeyProvider` implements both interfaces, so one instance can hold an RSA key and an ML-KEM or hybrid key under the same key id. It reads a hybrid private key as two PKCS#8 PEM blocks in one text, the ML-KEM-768 key first and the P-256 key second, plain or passphrase-encrypted. Set at least one of `KeyProvider` and `KemKeyProvider`; `SessionResult.KeyAlgorithm` reports which algorithm protected each session.
 
 ## API Reference
 
@@ -278,7 +278,7 @@ new LocalKeyProvider(string keyId, string privateKey, string? passphrase)
 new LocalKeyProvider(Dictionary<string, string> keyMap)
 new LocalKeyProvider(Dictionary<string, string> keyMap, string? passphrase)
 
-// RSA and ML-KEM keys together; the same key ID may hold one of each.
+// RSA and ML-KEM or hybrid keys together; the same key ID may hold one RSA key and one other.
 new LocalKeyProvider(IEnumerable<KeyValuePair<string, string>> keys, string? passphrase)
 ```
 
@@ -330,7 +330,7 @@ public sealed record SessionResult
     public required int Index { get; init; }            // order encountered in the file
     public required byte FormatVersion { get; init; }   // 1, 2 or 3
     public string KeyId { get; init; }
-    public KeyAlgorithm KeyAlgorithm { get; init; }     // Rsa, MLKem768 or MLKem1024
+    public KeyAlgorithm KeyAlgorithm { get; init; }     // Rsa, MLKem768, MLKem1024 or MLKem768WithECDiffieHellmanP256
     public required SealStatus SealStatus { get; init; }
     public ulong? DeclaredFrameCount { get; init; }     // from an authenticated seal
     public int DecryptedMessages { get; init; }

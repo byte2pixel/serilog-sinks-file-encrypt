@@ -20,6 +20,15 @@ public static class V3TestSessionBuilder
     /// <summary>Suite id of ML-KEM-1024.</summary>
     public const ushort SuiteMLKem1024 = 0x0102;
 
+    /// <summary>Suite id of the hybrid ML-KEM-768 + P-256 composite KEM.</summary>
+    public const ushort SuiteMLKem768WithECDiffieHellmanP256 = 0x0201;
+
+    /// <summary>
+    /// The composite KEM's domain-separation label, typed from draft-ietf-lamps-pq-composite-kem
+    /// (MLKEM768-ECDH-P256-SHA3-256).
+    /// </summary>
+    public const string HybridLabel = "MLKEM768-P256";
+
     /// <summary>
     /// A built session and the offsets of its header fields.
     /// </summary>
@@ -129,6 +138,35 @@ public static class V3TestSessionBuilder
             keyCheckOffset,
             headerBytes.Length
         );
+    }
+
+    /// <summary>
+    /// Decapsulates a hybrid encapsulation the way the composite KEM draft specifies, using only BCL
+    /// primitives: the ML-KEM-768 ciphertext (1088 bytes) then the sender's ephemeral P-256 point
+    /// (65 bytes, uncompressed); the secret is
+    /// SHA3-256(ML-KEM secret | ECDH x-coordinate | ephemeral point | recipient point | label).
+    /// </summary>
+    public static byte[] DecapsulateHybrid(MLKem mlKem, ECDiffieHellman ecdh, byte[] encapsulation)
+    {
+        byte[] mlKemSecret = mlKem.Decapsulate(encapsulation[..1088]);
+        byte[] ephemeralPoint = encapsulation[1088..];
+        using ECDiffieHellman ephemeral = ECDiffieHellman.Create(
+            new ECParameters
+            {
+                Curve = ECCurve.NamedCurves.nistP256,
+                Q = new ECPoint { X = ephemeralPoint[1..33], Y = ephemeralPoint[33..65] },
+            }
+        );
+        byte[] ecdhSecret = ecdh.DeriveRawSecretAgreement(ephemeral.PublicKey);
+        ECParameters recipient = ecdh.ExportParameters(false);
+        byte[] recipientPoint = [0x04, .. recipient.Q.X!, .. recipient.Q.Y!];
+        return SHA3_256.HashData([
+            .. mlKemSecret,
+            .. ecdhSecret,
+            .. ephemeralPoint,
+            .. recipientPoint,
+            .. Encoding.ASCII.GetBytes(HybridLabel),
+        ]);
     }
 
     /// <summary>
