@@ -228,6 +228,62 @@ public class ReencryptCommandLineTests
         output.Sessions[0].SealStatus.ShouldBe(SealStatus.Unsealed);
     }
 
+    // Source: the 7.0.0 release review: with one damaged byte in an early session over 8 KiB, the
+    // intact sessions after it were dropped from the output without being named.
+    [Fact]
+    public async Task DamagedEarlySession_WithAllowDamaged_KeepsEveryLaterSession()
+    {
+        string targetPrivate = AddRsaTargetKey();
+        EncryptionKey rsa = EncryptionKey.FromPem(_rsa.Public);
+        string[][] sessions =
+        [
+            .. Enumerable
+                .Range(0, 4)
+                .Select(s =>
+                    Enumerable
+                        .Range(0, 200)
+                        .Select(i => $"2026-12-22 [INF] run {s} order {i:D3} shipped\n")
+                        .ToArray()
+                ),
+        ];
+        byte[][] written = [.. sessions.Select(lines => Session(rsa, "", lines, seal: true))];
+        written[0].Length.ShouldBeGreaterThan(8_192);
+
+        // The first byte of the eleventh frame's ciphertext, past its 4-byte length prefix.
+        int frame = FrameOverhead + Encoding.UTF8.GetByteCount(sessions[0][0]);
+        int firstFrame = written[0].Length - SealLength - (sessions[0].Length * frame);
+        written[0] = FlipByte(written[0], firstFrame + (10 * frame) + sizeof(int));
+        _fileSystem.AddFile("app.log", new MockFileData([.. written.SelectMany(bytes => bytes)]));
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "target_public.pem",
+            "--allow-damaged"
+        );
+
+        result.ExitCode.ShouldBe(ExitCodes.Success);
+        DecryptionResult output = DecryptOutput(
+            "app.reencrypted.log",
+            targetPrivate,
+            out string text
+        );
+        text.ShouldBe(
+            string.Concat([.. sessions[0][..10], .. sessions[1], .. sessions[2], .. sessions[3]])
+        );
+        output
+            .Sessions.Select(s => s.SealStatus)
+            .ShouldBe([
+                SealStatus.Unsealed,
+                SealStatus.Sealed,
+                SealStatus.Sealed,
+                SealStatus.Sealed,
+            ]);
+    }
+
     // Exit 4, not 6: a file whose every header fails is the wrong key, which the documented exit
     // codes keep apart from damage even though the reader counts the failed headers.
     [Fact]

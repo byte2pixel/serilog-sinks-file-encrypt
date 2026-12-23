@@ -597,7 +597,7 @@ public sealed class LogReader : IDisposable
         );
 
         // Try Boyer-Moore search from current position
-        int foundPos = BoyerMooreSearch();
+        long foundPos = BoyerMooreSearch();
 
         if (foundPos >= 0)
         {
@@ -710,11 +710,8 @@ public sealed class LogReader : IDisposable
         _context.Clear();
     }
 
-    private int BoyerMooreSearch()
+    private long BoyerMooreSearch()
     {
-        // Consider making this more efficient by reading directly from the stream in chunks and handling buffer overlaps,
-        // rather than reading byte-by-byte, make it asynchronous, and consider edge cases like
-        // the pattern being split across buffer boundaries
         int patternLength = CryptographicUtils.MagicBytes.Length;
         int[] badCharShift = new int[256];
 
@@ -732,13 +729,16 @@ public sealed class LogReader : IDisposable
         // Search
         _input.Position = _nextSyncPosition;
         byte[] buffer = new byte[8192];
-        int bufferPos = 0;
-        int bytesRead = _input.Read(buffer, 0, buffer.Length);
+        // Bytes kept from the end of the previous piece, so a header split across two reads is
+        // seen whole. Each pass searches from the start of the buffer.
+        int carried = 0;
+        int bytesRead;
 
-        while (bytesRead > 0)
+        while ((bytesRead = _input.Read(buffer, carried, buffer.Length - carried)) > 0)
         {
-            int i = bufferPos + patternLength - 1;
-            while (i < bytesRead)
+            int length = carried + bytesRead;
+            int i = patternLength - 1;
+            while (i < length)
             {
                 int j = patternLength - 1;
                 while (j >= 0 && buffer[i] == CryptographicUtils.MagicBytes[j])
@@ -749,28 +749,15 @@ public sealed class LogReader : IDisposable
 
                 if (j < 0)
                 {
-                    return (int)(_input.Position - bytesRead + i + 1);
+                    return _input.Position - length + i + 1;
                 }
 
                 i += Math.Max(badCharShift[buffer[i]], patternLength - j);
             }
 
-            // Handle buffer overlap
-            bufferPos = bytesRead - patternLength + 1;
-            Array.Copy(buffer, bufferPos, buffer, 0, patternLength - 1);
-            int newBytesRead = _input.Read(
-                buffer,
-                patternLength - 1,
-                buffer.Length - patternLength + 1
-            );
-
-            // Check for EOF
-            if (newBytesRead == 0)
-            {
-                break;
-            }
-
-            bytesRead = newBytesRead + patternLength - 1;
+            // A stream may return fewer bytes than asked, even fewer than a header is long.
+            carried = Math.Min(length, patternLength - 1);
+            Array.Copy(buffer, length - carried, buffer, 0, carried);
         }
 
         return -1; // Not found
