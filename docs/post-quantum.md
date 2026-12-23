@@ -117,10 +117,21 @@ or people that read them.
 
 ### Damaged key files
 
-A hybrid key file holds two PEM blocks. If one of them is damaged, for example by a missing
-character or a missing `END` line, the key is rejected with a "Damaged key text" error. The same
-applies to any post-quantum key file that has something other than white space after its last block,
-or a `BEGIN` line that is not part of a complete block. RSA keys are not affected.
+A hybrid key file holds two PEM blocks. If the second block has lost a character, its `END` line or
+part of its `BEGIN` line, the key is rejected with a "Damaged key text" error. A post-quantum key
+file also gets this error when it still has a readable block and has something other than white space
+after its last one. RSA keys are not affected.
+
+Other damage to a post-quantum key is reported differently:
+
+- A damaged first block of a hybrid key gives "Damaged key text", or "Unsupported post-quantum key
+  text" when its `BEGIN` line is what is damaged. For a passphrase-encrypted private key, the error
+  says to check the passphrase.
+- A damaged ML-KEM-768 or ML-KEM-1024 key, which has one block, fails as an RSA key that cannot be
+  imported. For a passphrase-encrypted private key, the error says to check the passphrase.
+
+The check looks at how the PEM blocks are framed, not at the key inside them. A changed character,
+unlike a missing one, can still decode as a well-formed block.
 
 **A hybrid file cut cleanly after its first block is accepted.** What is left is a valid ML-KEM-768
 key, and nothing in it says that a second block existed. A writer given such a public key writes

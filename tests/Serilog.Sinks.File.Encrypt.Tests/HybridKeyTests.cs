@@ -117,6 +117,23 @@ public sealed class HybridKeyTests
         }
     }
 
+    // The BEGIN line left ahead of the surviving block is the only trace of this damage.
+    [Fact]
+    public void FromPem_HybridKeyTextWithADamagedFirstBlock_IsReportedAsDamaged()
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(Hybrid);
+
+        foreach (string keyText in new[] { publicKey, privateKey })
+        {
+            string damaged = keyText.Remove(keyText.IndexOf('\n') + 1, 1);
+
+            Should
+                .Throw<CryptographicException>(() => EncryptionKey.FromPem(damaged))
+                .Message.ShouldStartWith("Damaged key text");
+        }
+    }
+
     // A file cut after its first block is a well-formed ML-KEM-768 key, so nothing can refuse it.
     [Fact]
     public void FromPem_HybridKeyTextCutAfterItsFirstBlock_IsAnMLKem768Key()

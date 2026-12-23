@@ -315,33 +315,30 @@ public sealed class V3HybridTests
         ex.Message.ShouldContain("ML-KEM-768 key first");
     }
 
-    // Without the check, a damaged second block loads the private key as ML-KEM-768 alone. The
-    // encrypted form is what serilog-encrypt generate writes by default.
+    // Without the check, a damaged second block loads the private key as ML-KEM-768 alone.
     [Theory]
     [MemberData(nameof(PqcKeys.HybridKeyDamages), MemberType = typeof(PqcKeys))]
-    public void LocalKeyProvider_RejectsADamagedHybridPrivateKey_NamingTheKeyId(string damage)
+    public void LocalKeyProvider_RejectsADamagedHybridPrivateKey_NamingTheKeyId(string damage) =>
+        AssertDamagedPrivateKeyIsRejected(damage, passphrase: null);
+
+    // Encrypted blocks take their own load path, and serilog-encrypt generate writes them by default.
+    [Theory]
+    [MemberData(nameof(PqcKeys.HybridKeyDamages), MemberType = typeof(PqcKeys))]
+    public void LocalKeyProvider_RejectsADamagedEncryptedHybridPrivateKey_NamingTheKeyId(
+        string damage
+    ) => AssertDamagedPrivateKeyIsRejected(damage, "correct horse");
+
+    private static void AssertDamagedPrivateKeyIsRejected(string damage, string? passphrase)
     {
         Pqc.RequireOrSkip(Hybrid);
-        const string Passphrase = "correct horse";
-        (_, string plain) = CryptographicUtils.GenerateKeyPair(Hybrid);
-        (_, string encrypted) = CryptographicUtils.GenerateKeyPair(Hybrid, Passphrase);
+        (_, string privateKey) = CryptographicUtils.GenerateKeyPair(Hybrid, passphrase);
+        string damaged = PqcKeys.DamageHybridKey(privateKey, damage);
 
-        foreach (
-            (string keyText, string? passphrase) in new[]
-            {
-                (plain, (string?)null),
-                (encrypted, Passphrase),
-            }
-        )
-        {
-            string damaged = PqcKeys.DamageHybridKey(keyText, damage);
-
-            CryptographicException ex = Should.Throw<CryptographicException>(() =>
-                new LocalKeyProvider("rotated", damaged, passphrase)
-            );
-            ex.Message.ShouldContain("'rotated'");
-            ex.Message.ShouldContain("Damaged key text");
-        }
+        CryptographicException ex = Should.Throw<CryptographicException>(() =>
+            new LocalKeyProvider("rotated", damaged, passphrase)
+        );
+        ex.Message.ShouldContain("'rotated'");
+        ex.Message.ShouldContain("Damaged key text");
     }
 
     [Theory]
