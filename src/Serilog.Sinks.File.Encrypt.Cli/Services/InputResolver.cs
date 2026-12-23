@@ -18,7 +18,7 @@ public class InputResolver(IFileSystem fileSystem) : IInputResolver
         }
 
         // Check if it's a glob pattern (e.g., *.log, logs/*.txt)
-        if (!inputPath.Contains('*') && !inputPath.Contains('?'))
+        if (!FileCommandRules.IsGlob(inputPath))
         {
             return files;
         }

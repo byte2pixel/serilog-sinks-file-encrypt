@@ -6,13 +6,14 @@
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Serilog.Sinks.File.Encrypt.Cli.svg)](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt.Cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/LICENSE.md)
 
-A command-line tool for generating key pairs (post-quantum hybrid, ML-KEM or RSA) and decrypting log files created by the [Serilog.Sinks.File.Encrypt](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt#readme-body-tab) package.
+A command-line tool for generating key pairs (post-quantum hybrid, ML-KEM or RSA), decrypting log files and re-encrypting them under a new key, for logs created by the [Serilog.Sinks.File.Encrypt](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt#readme-body-tab) package.
 
 > [!WARNING]
 > **v7.0.0 Changes**
 > - `generate` writes a **hybrid ML-KEM-768 + P-256** key pair when no algorithm is named. Pass `--algorithm rsa` for an RSA key; a command line that already passes `--key-size` or `--format` keeps generating RSA keys.
 > - Post-quantum keys need a platform with ML-KEM: Linux with OpenSSL 3.5 or later, Windows 11 24H2 or Windows Server 2025. .NET 10 has no ML-KEM on macOS. Logs written with these keys use format v3, which only v7.0.0 and later can read.
 > - `decrypt` accepts `-k` and `--id` more than once, so one run decrypts a log written under several keys.
+> - New `reencrypt` command rewrites old logs under a new key, for example RSA logs under a post-quantum key. It adds exit code `6`. See *Re-encrypt Log Files* below.
 
 > [!WARNING]
 > **v6.0.0 Breaking Changes**
@@ -156,6 +157,51 @@ When several conditions apply across a multi-file run, the highest-priority code
 - Automatically skips files with `.decrypted.` in the name to prevent re-decryption
 - Per-session key algorithm in the session table and `--json` report
 - A v3 (post-quantum) session on a platform without ML-KEM is reported by name with the platform requirement; the file's other sessions still decrypt
+
+### Re-encrypt Log Files (v7.0.0+)
+
+Rewrite existing logs under a new key, for example RSA-protected logs under a post-quantum key. Each session is decrypted with the old private key and written again under the new public key, in the same order and with the same messages. The output goes beside the input; the input is never changed.
+
+```bash
+# Re-encrypt one RSA log under a hybrid public key (output: app.reencrypted.log)
+serilog-encrypt reencrypt app.log --key rsa_private_key.pem --to pq_public_key.pem
+
+# Re-encrypt every log in a folder and give the new sessions a key id
+serilog-encrypt reencrypt "logs/*.log" -k rsa_private_key.pem --to pq_public_key.pem --to-id my-app-key-2027
+
+# A log written under two old keys (key id A and key id B)
+serilog-encrypt reencrypt app.log -k old_a.pem --id A -k old_b.pem --id B --to pq_public_key.pem
+
+# Write a machine-readable report and replace an earlier output
+serilog-encrypt reencrypt app.log -k rsa_private_key.pem --to pq_public_key.pem --force --json
+```
+
+> [!IMPORTANT]
+> Re-encryption cannot protect copies of old logs that were already taken. A copied or backed-up RSA-protected file stays RSA-protected. Once the new file decrypts, delete the old file and its backups yourself.
+
+The seal on each new session reflects what the old session proved, never more:
+
+| Source session | Re-encrypted session |
+|----------------|----------------------|
+| `Sealed` (verified complete) | Sealed |
+| `Unsealed` (crashed or truncated tail), or v1 (no seal) | Written unsealed |
+| `SealCountMismatch`, `SealInvalid`, or a span that did not decrypt | Refused: no output for the file, exit code `6` |
+
+A process that crashed while writing a frame leaves a partial frame, which counts as damage too. `--allow-damaged` writes what decrypted from such a file, each affected session unsealed, and lists every undecryptable span in the report.
+
+**Arguments:**
+- `<PATH>`: Path to an encrypted log file, or a glob pattern. A glob skips files whose name contains `.reencrypted.` or ends in `.reencrypted` (the output of an input with no extension).
+
+**Options:**
+- `-k|--key`, `--id`, `--passphrase-env`, `--passphrase-file`: The old private key or keys, exactly as for `decrypt`.
+- `--to <PUBLIC_KEY>` (required): The new public key in PEM: RSA, ML-KEM or hybrid. ML-KEM and hybrid keys need a platform with ML-KEM; elsewhere the run exits `1` and names the requirement.
+- `--to-id <ID>`: Key id written into the new sessions (default: `""`). Decrypt the output with `--id` set to it.
+- `-o|--output <OUTPUT>`: Output directory or file path (default: adds `.reencrypted` to the original file name). An output that names the input is refused.
+- `-f|--force`: Replace an existing output file. Without it the file is refused and the run exits with code `2`.
+- `--allow-damaged`: Write files with damaged sessions or undecryptable spans, each affected session unsealed.
+- `--json`: Write a JSON report to stdout (`schemaVersion: 1` — per-file outcome, per-session source seal status and how it was written, run summary, exit code); human-facing text goes to stderr.
+
+**Exit codes:** `0` success, `1` runtime failure or unsupported target key, `2` usage error or a refused output, `3` no files matched, `4` nothing decrypted, `6` a file held damaged sessions or undecryptable bytes and was not written (rerun with `--allow-damaged` to write it). When several apply, the highest-priority code wins: 1 > 2 > 6 > 4 > 3.
 
 ## Examples
 

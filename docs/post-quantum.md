@@ -169,10 +169,43 @@ Switching a service to post-quantum keys is a sequence, and the order matters.
 5. **Keep the RSA private key** for as long as any log encrypted with it must be read. Deleting it
    early makes those logs unreadable. The RSA deadline above concerns the algorithm, not your logs.
 
-Logs written before the switch stay RSA-protected. They are not converted in place. Because each
-frame is authenticated against the whole header, the header cannot be replaced without re-encrypting
-the frames. Converting an old log means decrypting it and writing a new one, which the package does
-not yet offer as a command.
+Logs written before the switch stay RSA-protected until you re-encrypt them.
+
+### Re-encrypting old logs
+
+Because each frame is authenticated against the whole header, a header cannot be swapped for a new
+one. Converting an old log means decrypting it and writing a new one. The CLI does this with
+`reencrypt`, given the old private key and the new public key:
+
+```bash
+serilog-encrypt reencrypt app.log --key rsa_private_key.pem --to pq_public_key.pem
+```
+
+It writes `app.reencrypted.log` beside the input and never changes the input. Every session becomes a
+v3 session under the new key, in the same order, with the same messages. Pass `--to-id` to give the
+new sessions a key id, and `--json` for a report of each file and session.
+
+**Re-encryption cannot protect copies of old logs that were already taken.** A copy of an RSA-protected
+file, a backup or a file someone has already harvested, stays RSA-protected, and a future quantum
+computer that breaks RSA can still read it. Re-encryption protects only the files you keep from now on.
+After you verify the new file decrypts, delete the old file and its backups yourself.
+
+The seal on each new session reflects what the old session proved, never more:
+
+| Source session | Re-encrypted session |
+|----------------|----------------------|
+| Sealed (verified complete) | Sealed |
+| Unsealed (a crash or a truncated tail), or v1 (no seal) | Written unsealed |
+| Seal count mismatch, invalid seal, or a span that would not decrypt | Refused |
+
+A refused session means the file was truncated, tampered with, or partly written under a key you did
+not pass. The run then writes no output for that file, lists each damaged session, and exits with code
+`6`. A process that crashed while writing a frame leaves a partial frame, which also counts as damage.
+`--allow-damaged` writes what did decrypt, every such session unsealed, so the new file never claims
+more integrity than the old one proved. Undecryptable spans are left out and listed in the report.
+
+Run `reencrypt` on a platform that supports the new key: ML-KEM and hybrid keys need the platforms in
+the matrix above, and the command exits `1` with the requirement elsewhere.
 
 ## Cloud key management
 

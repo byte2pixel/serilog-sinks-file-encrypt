@@ -12,7 +12,7 @@ A [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) hook that e
 |---------|-------|-------------|
 | **[Serilog.Sinks.File.Encrypt](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt)** | [![NuGet](https://img.shields.io/nuget/v/Serilog.Sinks.File.Encrypt.svg)](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt) | File sink hook — encrypts log entries as they are written |
 | **[Serilog.Sinks.File.Decrypt](https://www.nuget.org/packages/Serilog.Sinks.File.Decrypt)** | [![NuGet](https://img.shields.io/nuget/v/Serilog.Sinks.File.Decrypt.svg)](https://www.nuget.org/packages/Serilog.Sinks.File.Decrypt) | Library for programmatic decryption of encrypted log files |
-| **[Serilog.Sinks.File.Encrypt.Cli](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt.Cli)** | [![NuGet](https://img.shields.io/nuget/v/Serilog.Sinks.File.Encrypt.Cli.svg)](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt.Cli) | CLI tool for key generation and ad-hoc log decryption |
+| **[Serilog.Sinks.File.Encrypt.Cli](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt.Cli)** | [![NuGet](https://img.shields.io/nuget/v/Serilog.Sinks.File.Encrypt.Cli.svg)](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt.Cli) | CLI tool for key generation, ad-hoc log decryption and re-encryption |
 | **[Serilog.Sinks.File.Encrypt.Core](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt.Core)** | [![NuGet](https://img.shields.io/nuget/v/Serilog.Sinks.File.Encrypt.Core.svg)](https://www.nuget.org/packages/Serilog.Sinks.File.Encrypt.Core) | Shared cryptographic primitives — transitive dependency, no direct reference needed |
 
 ## 📌 Versioning
@@ -34,7 +34,7 @@ All packages in this repository are released **in lockstep** — every package i
 - **Post-quantum key protection (v3 format)** — ML-KEM-768, ML-KEM-1024 and a hybrid ML-KEM-768 + P-256 key (the CLI's default) protect each session's key, so a copied log does not expose it to a future quantum computer. Requires Windows 11 24H2 or later, Windows Server 2025, or Linux with OpenSSL 3.5 or later; see [the post-quantum guide](docs/post-quantum.md)
 - **Tamper-evident v2 and v3 formats (v6.0.0+)** — frame ordering and session identity are bound into the AES-GCM authenticated data, and cleanly closed logs end with an authenticated seal, making truncation, reordering, and splicing detectable; per-session `SealStatus` is reported on decryption
 - **Key rotation** — assign a key ID to each `EncryptHooks` instance; the decryption layer selects the correct key automatically
-- CLI utilities for key generation, decryption (including `--require-sealed` verification), and batch processing of encrypted logs
+- CLI utilities for key generation, decryption (including `--require-sealed` verification), re-encryption of old logs under a new key, and batch processing of encrypted logs
 - Memory-optimized streaming for large log files
 - Programmatic decryption via `Serilog.Sinks.File.Decrypt` — supports custom key providers for Azure Key Vault, AWS KMS, etc.
 - **Backward compatible reading** — v7.x reads v1, v2 and v3 files, and one file may hold all three. v6.x reads v1 and v2 (v5.x and earlier cannot read v6 files). See the [format versions table in the changelog](CHANGELOG.md)

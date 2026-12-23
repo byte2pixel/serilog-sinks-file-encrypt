@@ -5,6 +5,11 @@ namespace Serilog.Sinks.File.Encrypt.Cli;
 /// <inheritdoc />
 public class OutputResolver(IFileSystem fileSystem) : IOutputResolver
 {
+    /// <summary>
+    /// The name part the decrypt command inserts before the extension.
+    /// </summary>
+    public const string DecryptedSuffix = "decrypted";
+
     /// <inheritdoc />
     /// <remarks>
     /// Resolution rules:
@@ -34,7 +39,16 @@ public class OutputResolver(IFileSystem fileSystem) : IOutputResolver
     ///   </item>
     /// </list>
     /// </remarks>
-    public string ResolveOutputPath(string inputFile, string inputPath, string? outputPath)
+    public string ResolveOutputPath(string inputFile, string inputPath, string? outputPath) =>
+        ResolveOutputPath(inputFile, inputPath, outputPath, DecryptedSuffix);
+
+    /// <inheritdoc />
+    public string ResolveOutputPath(
+        string inputFile,
+        string inputPath,
+        string? outputPath,
+        string suffix
+    )
     {
         bool isSingleFile = fileSystem.File.Exists(inputPath);
 
@@ -42,10 +56,8 @@ public class OutputResolver(IFileSystem fileSystem) : IOutputResolver
         {
             // Default: place next to the source file with .decrypted inserted before the extension
             string sourceDir = fileSystem.Path.GetDirectoryName(inputFile) ?? string.Empty;
-            string decryptedName = GenerateDecryptedFileName(
-                fileSystem.Path.GetFileName(inputFile)
-            );
-            return fileSystem.Path.Join(sourceDir, decryptedName);
+            string fileName = GenerateFileName(fileSystem.Path.GetFileName(inputFile), suffix);
+            return fileSystem.Path.Join(sourceDir, fileName);
         }
 
         if (isSingleFile)
@@ -61,10 +73,8 @@ public class OutputResolver(IFileSystem fileSystem) : IOutputResolver
 
             if (outputIsDirectory)
             {
-                string decryptedName = GenerateDecryptedFileName(
-                    fileSystem.Path.GetFileName(inputFile)
-                );
-                return JoinWithinRoot(outputPath, decryptedName);
+                string fileName = GenerateFileName(fileSystem.Path.GetFileName(inputFile), suffix);
+                return JoinWithinRoot(outputPath, fileName);
             }
 
             // Has a file extension — treat as an explicit file path (explicit user intent,
@@ -73,7 +83,7 @@ public class OutputResolver(IFileSystem fileSystem) : IOutputResolver
         }
 
         // Multi-file mode (directory or glob): output path is always a directory
-        string outputFileName = GenerateDecryptedFileName(fileSystem.Path.GetFileName(inputFile));
+        string outputFileName = GenerateFileName(fileSystem.Path.GetFileName(inputFile), suffix);
         return JoinWithinRoot(outputPath, outputFileName);
     }
 
@@ -109,13 +119,13 @@ public class OutputResolver(IFileSystem fileSystem) : IOutputResolver
     }
 
     /// <summary>
-    /// Generates a decrypted filename by inserting <c>.decrypted</c> before the extension.
+    /// Generates an output filename by inserting <c>.</c><paramref name="suffix"/> before the extension.
     /// Example: <c>app.log</c> → <c>app.decrypted.log</c>
     /// </summary>
-    private string GenerateDecryptedFileName(string fileName)
+    private string GenerateFileName(string fileName, string suffix)
     {
         string nameWithoutExtension = fileSystem.Path.GetFileNameWithoutExtension(fileName);
         string extension = fileSystem.Path.GetExtension(fileName);
-        return $"{nameWithoutExtension}.decrypted{extension}";
+        return $"{nameWithoutExtension}.{suffix}{extension}";
     }
 }

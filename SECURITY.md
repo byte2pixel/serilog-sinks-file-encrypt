@@ -119,7 +119,7 @@ Key rotation is essential for long-term security:
 
 **Out of Scope:**
 - Origin authentication of any session, for every key type: a holder of only the public key can write sessions the reader accepts
-- Protection of RSA-protected logs (v1 and v2) against a quantum adversary. Converting such logs to a post-quantum key means re-encrypting them, which the package does not yet automate
+- Protection of RSA-protected logs (v1 and v2) against a quantum adversary. The CLI's `reencrypt` command rewrites such logs under a post-quantum key, but it cannot protect copies of the old files that were already taken
 - Protection against privileged users on the host system
 - Defense against memory dumping or process inspection
 - Protection if the application itself is compromised

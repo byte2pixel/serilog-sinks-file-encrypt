@@ -55,6 +55,11 @@ public sealed class LogWriter : Stream
     private bool _disposed;
 
     /// <summary>
+    /// Set by <see cref="CloseUnsealed"/> so that disposing ends the session without a seal record.
+    /// </summary>
+    private bool _skipSeal;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="LogWriter"/> class.
     /// </summary>
     /// <param name="inner">The underlying stream to which encrypted log data will be written.</param>
@@ -235,6 +240,18 @@ public sealed class LogWriter : Stream
     }
 
     /// <summary>
+    /// Disposes the writer without writing the end-of-log seal record, so the session reads as
+    /// <c>Unsealed</c>, exactly like a session whose writer crashed. Re-encryption uses it for a session
+    /// whose source was not verified as sealed: sealing it would claim a completeness the source
+    /// never proved.
+    /// </summary>
+    internal void CloseUnsealed()
+    {
+        _skipSeal = true;
+        Dispose();
+    }
+
+    /// <summary>
     /// Reading is not supported on <see cref="LogWriter"/> as it is designed for write-only log encryption.
     /// </summary>
     public override bool CanRead => false;
@@ -305,7 +322,10 @@ public sealed class LogWriter : Stream
             {
                 try
                 {
-                    WriteSeal();
+                    if (!_skipSeal)
+                    {
+                        WriteSeal();
+                    }
                 }
                 finally
                 {

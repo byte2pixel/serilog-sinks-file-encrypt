@@ -16,8 +16,10 @@ Microsoft.Extensions.DependencyInjection.
   `Infrastructure/ServiceCollectionExtensions.AddCliServices()` (DI registrations).
 - `Infrastructure/TypeRegistrar.cs` / `TypeResolver.cs` bridge Spectre.Console.Cli and
   MS.DI — commands and their dependencies are constructor-injected.
-- Commands live in `Commands/` (`GenerateCommand`, `DecryptCommand`); supporting logic goes
-  in `Services/` behind an interface (`IInputResolver`/`IOutputResolver` pattern).
+- Commands live in `Commands/` (`GenerateCommand`, `DecryptCommand`, `ReencryptCommand`);
+  supporting logic goes in `Services/` behind an interface (`IInputResolver`/`IOutputResolver`
+  pattern). `DecryptCommand` and `ReencryptCommand` share their private-key options through
+  `PrivateKeySettings` and load keys through `Services/PrivateKeyLoader`.
 
 ## Conventions
 
