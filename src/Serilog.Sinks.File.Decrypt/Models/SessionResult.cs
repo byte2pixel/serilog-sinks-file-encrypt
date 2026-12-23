@@ -15,13 +15,15 @@ public sealed record SessionResult
     public required int Index { get; init; }
 
     /// <summary>
-    /// The on-disk format version of the session header (1 or 2).
+    /// The on-disk format version of the session header: 1 or 2 for RSA sessions, and 3 for
+    /// ML-KEM and hybrid sessions.
     /// </summary>
     public required byte FormatVersion { get; init; }
 
     /// <summary>
-    /// The key ID from the session header identifying which RSA key encrypted the session.
-    /// Empty when no key ID was configured.
+    /// The key ID from the session header identifying which key protected the session: an RSA key
+    /// for v1 and v2 sessions (up to 32 bytes), or an ML-KEM or hybrid key for v3 sessions (up to
+    /// 255 bytes). Empty when no key ID was configured.
     /// </summary>
     public string KeyId { get; init; } = "";
 
