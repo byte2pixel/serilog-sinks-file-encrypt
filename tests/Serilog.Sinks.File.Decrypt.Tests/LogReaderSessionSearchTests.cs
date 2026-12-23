@@ -71,9 +71,9 @@ public sealed class LogReaderSessionSearchTests : EncryptionTestBase
     [Fact]
     public async Task MixedRsaAndHybridLog_WithOnlyTheHybridKey_GivesEveryLaterMessage()
     {
-        const KeyAlgorithm hybrid = KeyAlgorithm.MLKem768WithECDiffieHellmanP256;
-        Pqc.RequireOrSkip(hybrid);
-        (string hybridPublic, string hybridPrivate) = CryptographicUtils.GenerateKeyPair(hybrid);
+        const KeyAlgorithm Hybrid = KeyAlgorithm.MLKem768WithECDiffieHellmanP256;
+        Pqc.RequireOrSkip(Hybrid);
+        (string hybridPublic, string hybridPrivate) = CryptographicUtils.GenerateKeyPair(Hybrid);
         byte[] rsaSession = CreateEncryptedStream(Lines("before rotation")).ToArray();
         rsaSession.Length.ShouldBeGreaterThan(8_192);
         string[] later = Lines("after rotation");
