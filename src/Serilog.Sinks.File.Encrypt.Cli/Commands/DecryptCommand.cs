@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 using Serilog.Sinks.File.Decrypt;
 using Serilog.Sinks.File.Decrypt.Models;
 using Serilog.Sinks.File.Encrypt.Cli.Infrastructure;
-using Serilog.Sinks.File.Encrypt.Models;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
