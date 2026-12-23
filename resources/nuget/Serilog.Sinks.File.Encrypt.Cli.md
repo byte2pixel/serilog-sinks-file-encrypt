@@ -190,7 +190,7 @@ The seal on each new session reflects what the old session proved, never more:
 A process that crashed while writing a frame leaves a partial frame, which counts as damage too. `--allow-damaged` writes what decrypted from such a file, each affected session unsealed, and lists every undecryptable span in the report.
 
 **Arguments:**
-- `<PATH>`: Path to an encrypted log file, or a glob pattern. Files with `.reencrypted.` in the name are skipped by a glob.
+- `<PATH>`: Path to an encrypted log file, or a glob pattern. A glob skips files whose name contains `.reencrypted.` or ends in `.reencrypted` (the output of an input with no extension).
 
 **Options:**
 - `-k|--key`, `--id`, `--passphrase-env`, `--passphrase-file`: The old private key or keys, exactly as for `decrypt`.

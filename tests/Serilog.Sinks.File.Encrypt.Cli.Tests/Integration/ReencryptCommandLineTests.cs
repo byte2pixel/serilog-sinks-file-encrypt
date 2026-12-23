@@ -466,11 +466,15 @@ public class ReencryptCommandLineTests
             "app.log",
             "-k",
             "broken_private.pem",
+            "--id",
+            "[prod]",
             "--to",
             "target_public.pem"
         );
 
         result.ExitCode.ShouldBe(ExitCodes.RuntimeFailure);
+        // The console writer escapes interpolated values itself, so the bracketed id prints once.
+        Flatten(result.Output).ShouldContain("key ID '[prod]'");
         Flatten(result.Output).ShouldContain("the passphrase is right");
         _fileSystem.AllFiles.ShouldNotContain(f => f.Contains(".reencrypted"));
     }

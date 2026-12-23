@@ -202,7 +202,7 @@ public sealed class ReencryptCommand(
             {
                 // A malformed key or a wrong passphrase. Caught here, not in the shared loader:
                 // decrypt reports it from its own outer catch.
-                writer.Error($"[red]✗ {Markup.Escape(ex.Message)}[/]");
+                writer.Error($"[red]✗ {ex.Message}[/]");
                 writer.Warning(
                     $"[yellow]Check that each --key file is a private key and that the passphrase is right.[/]"
                 );
