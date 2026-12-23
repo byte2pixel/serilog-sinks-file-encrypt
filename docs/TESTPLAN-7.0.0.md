@@ -209,6 +209,8 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
 Run on Linux with OpenSSL 3.0 (stock Ubuntu 24.04 or WSL). Install the tool there from the
 artifacts, or publish it self-contained with
 `dotnet publish src/Serilog.Sinks.File.Encrypt.Cli -c Release -f net10.0 -r linux-x64 --self-contained`.
+The published program is named `Serilog.Sinks.File.Encrypt.Cli`; run it where the steps say
+`serilog-encrypt`.
 Copy `$SB\logs\mixed.log` and `$SB\rsa\private_key.pem` across.
 
 - [ ] **7.1** `serilog-encrypt generate -o ~/pq --algorithm ml-kem-768 --plaintext` → exit 1,
