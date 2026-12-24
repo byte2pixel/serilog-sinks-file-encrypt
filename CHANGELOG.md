@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [7.0.0] - Unreleased
+## [7.0.0] - 2026-12-24
 
 ### Added
 
@@ -51,7 +51,7 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 
 ### Changed
 
-- The package descriptions and tags name post-quantum keys, and the CLI's also name `reencrypt`. The `Serilog.Sinks.File.Encrypt` package page opens with the 7.0.0 breaking changes, and the security policy lists 7.x as supported.
+- The package descriptions and tags name post-quantum keys, and the CLI's also name `reencrypt`. The `Serilog.Sinks.File.Encrypt` package page opens with the 7.0.0 breaking changes, and the security policy lists 7.x as supported and ends 5.x security updates on January 25, 2027.
 
 ### Fixed
 

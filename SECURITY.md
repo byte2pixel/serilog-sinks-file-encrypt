@@ -8,12 +8,14 @@ We release security updates for the following versions:
 |---------|--------------------|
 | 7.x.x   | :white_check_mark: |
 | 6.x.x   | :white_check_mark: |
-| 5.x.x   | :white_check_mark: |
+| 5.x.x   | :white_check_mark: until January 25, 2027 |
 | 4.x.x   | :x:                |
 | 3.x.x   | :x:                |
 | 2.x.x   | :x:                |
 
 We provide security updates for the latest pre-release version and the current major version and the previous major version for a minimum of 6 months after the next major release.
+
+5.x receives security updates until January 25, 2027, six months after 6.0.0 was released on July 25, 2026. It does not receive them after that date.
 
 Version 7.0.0 targets .NET 10 only, because .NET 8 reached end of support on November 10, 2026. Applications on .NET 8 stay on the 6.x line, which is supported as the previous major version under this policy.
 

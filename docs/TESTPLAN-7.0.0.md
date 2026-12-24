@@ -150,6 +150,46 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
 - [ ] **4.10 `--require-sealed` with a session it cannot decrypt:** rerun 4.3 with
       `--require-sealed` → exit 5. Repeat with `--json 2>$null | ConvertFrom-Json` →
       `summary.allSessionsSealed` and `files[0].allSessionsSealed` are both false.
+- [ ] **4.11 Damaged session start marker:**
+  ```powershell
+  New-Item -ItemType Directory -Force $SB\mark | Out-Null
+  Copy-Item $SB\logs\mixed.log $SB\mark\b-good.log
+  $b = [IO.File]::ReadAllBytes("$SB\logs\mixed.log"); $b[0] = 0
+  [IO.File]::WriteAllBytes("$SB\mark\a-damaged.log", $b)
+  serilog-encrypt decrypt $SB\mark\a-damaged.log -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --require-sealed
+  serilog-encrypt decrypt "$SB\mark\*.log" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --strict --force
+  ```
+  → the first run exits 5, reports one failed header and decrypts only the hybrid session. The
+  second exits 1: `a-damaged.log` fails with "Invalid header marker at position 0", `b-good.log`
+  still decrypts, and the summary shows 2 files, 1 succeeded, 1 failed.
+- [ ] **4.12 Start marker cut off by the end of the file:**
+  ```powershell
+  $b = [IO.File]::ReadAllBytes("$SB\logs\mixed.log")
+  [IO.File]::WriteAllBytes("$SB\logs\cutmark.log", $b + $b[0..5])
+  serilog-encrypt decrypt $SB\logs\cutmark.log -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --require-sealed
+  serilog-encrypt decrypt $SB\logs\cutmark.log -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --strict --force
+  ```
+  → the first run exits 5 with both sessions decrypted and one failed header; the second exits 1,
+  "is cut off by the end of the file".
+- [ ] **4.13 Stray bytes after the last seal:**
+  ```powershell
+  $b = [IO.File]::ReadAllBytes("$SB\logs\mixed.log")
+  [IO.File]::WriteAllBytes("$SB\logs\stray.log", $b + $b[0..1])
+  serilog-encrypt decrypt $SB\logs\stray.log -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --require-sealed
+  ```
+  → exit 5, with both sessions decrypted.
+- [ ] **4.14 `--strict` finishes the run after a file that fails:**
+  ```powershell
+  New-Item -ItemType Directory -Force $SB\strict | Out-Null
+  Copy-Item $SB\logs\mixed.log $SB\strict\b-good.log
+  $b = [IO.File]::ReadAllBytes("$SB\logs\mixed.log"); $b[8] = 0x7F
+  [IO.File]::WriteAllBytes("$SB\strict\a-version.log", $b)
+  serilog-encrypt decrypt "$SB\strict\*.log" -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --strict --force
+  serilog-encrypt decrypt "$SB\strict\*.log" -k $SB\rsa\private_key.pem --id other --strict --force
+  ```
+  → both runs exit 1 and print the summary. The first fails only `a-version.log` (an unknown
+  format version) and decrypts `b-good.log`; the second fails both files (an unknown format
+  version, and no key for the file's key id).
 
 ## 5. `--json`
 
@@ -206,6 +246,24 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
       exit 0, "Session 1 could not be decrypted from byte N on", with N less than the file's
       size. Repeat with `--json 2>$null | ConvertFrom-Json` →
       `files[0].sessions[1].failedAtPosition` is N and `sessions[0].failedAtPosition` is null.
+- [ ] **6.12 `reencrypt` refuses a damaged start marker:** with `a-damaged.log` of 4.11:
+  ```powershell
+  serilog-encrypt reencrypt $SB\mark\a-damaged.log -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --to $SB\hybrid\public_key.pem
+  ```
+  → exit 6, "Session header at byte 0 could not be decrypted", and no
+  `a-damaged.reencrypted.log`.
+- [ ] **6.13 Damaged hybrid key files are refused:** remove one character from the second block of
+  each hybrid key file:
+  ```powershell
+  foreach ($k in 'public', 'private') {
+    $p = Get-Content -Raw "$SB\hybrid\${k}_key.pem"
+    $p.Remove($p.IndexOf("`n", $p.LastIndexOf('-----BEGIN')) + 5, 1) | Set-Content -NoNewline "$SB\hybrid\damaged_$k.pem"
+  }
+  serilog-encrypt reencrypt $SB\logs\mixed.log -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --to $SB\hybrid\damaged_public.pem -o $SB\logs\never.log
+  serilog-encrypt decrypt $SB\logs\mixed.log -k $SB\hybrid\damaged_private.pem --id console-key-2026 -o $SB\logs\never.log
+  ```
+  → the first run exits 2 and the second exits 1, both naming "Damaged key text"; `never.log` is
+  not written.
 
 ## 7. Platform without ML-KEM
 
