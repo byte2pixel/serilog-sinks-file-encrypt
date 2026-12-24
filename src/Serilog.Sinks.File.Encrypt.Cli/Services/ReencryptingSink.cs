@@ -30,16 +30,25 @@ internal sealed class ReencryptingSink(
     bool allowDamaged
 ) : IDecryptedRecordSink, IDisposable
 {
-    private readonly List<(SessionResult Session, bool Damaged, SessionAction Action)> _sessions =
-    [];
+    private readonly List<(
+        SessionResult Session,
+        bool Damaged,
+        SessionAction Action,
+        long? FailedAt
+    )> _sessions = [];
     private readonly List<(long Position, string Reason)> _failedHeaders = [];
     private LogWriter? _writer;
 
     /// <summary>
-    /// Every finished source session, whether it was damaged, and what was written for it.
+    /// Every finished source session, whether it was damaged, what was written for it and, when a
+    /// record of it did not decrypt, where that record starts.
     /// </summary>
-    public IReadOnlyList<(SessionResult Session, bool Damaged, SessionAction Action)> Sessions =>
-        _sessions;
+    public IReadOnlyList<(
+        SessionResult Session,
+        bool Damaged,
+        SessionAction Action,
+        long? FailedAt
+    )> Sessions => _sessions;
 
     /// <summary>
     /// The source session headers that could not be decrypted; their sessions are not in the output.
@@ -79,7 +88,7 @@ internal sealed class ReencryptingSink(
     }
 
     /// <inheritdoc />
-    public void EndSession(SessionResult session)
+    public void EndSession(SessionResult session, long? failedAtPosition)
     {
         bool damaged =
             session.FailedMessages > 0
@@ -107,7 +116,7 @@ internal sealed class ReencryptingSink(
         }
 
         _writer = null;
-        _sessions.Add((session, damaged, action));
+        _sessions.Add((session, damaged, action, failedAtPosition));
     }
 
     /// <inheritdoc />

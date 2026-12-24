@@ -105,7 +105,8 @@ public sealed class LogReaderRecordSinkTests : EncryptionTestBase
             return ValueTask.CompletedTask;
         }
 
-        public void EndSession(SessionResult session) => Records.Add($"end {session.SealStatus}");
+        public void EndSession(SessionResult session, long? failedAtPosition) =>
+            Records.Add($"end {session.SealStatus}");
 
         public void HeaderFailed(long position, string reason) => FailedHeaders.Add(position);
     }

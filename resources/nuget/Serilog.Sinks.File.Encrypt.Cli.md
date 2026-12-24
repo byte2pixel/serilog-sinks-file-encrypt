@@ -188,14 +188,14 @@ The seal on each new session reflects what the old session proved, never more:
 | `Unsealed` (crashed or truncated tail), or v1 (no seal) | Written unsealed |
 | `SealCountMismatch`, `SealInvalid`, or a span that did not decrypt | Refused: no output for the file, exit code `6` |
 
-A process that crashed while writing a frame leaves a partial frame, which counts as damage too. `--allow-damaged` writes what decrypted from such a file, each affected session unsealed, and lists every undecryptable span in the report.
+A process that crashed while writing a frame leaves a partial frame, which counts as damage too. `--allow-damaged` writes what decrypted from such a file, each affected session unsealed. The report gives a byte position in the source file for two kinds of loss: the header of a session that did not open (`failedHeaders[].position`), and the first frame or seal of a session that did not decrypt (`sessions[].failedAtPosition`). Nothing of that session from that position on is in the output. Two other kinds have no position. Frames missing before an intact seal (`SealCountMismatch`) show only in the frame count the seal declares (`declaredFrameCount`), and undecryptable bytes before the first session only in the count of times the reader skipped bytes (`resyncAttempts`).
 
 **Arguments:**
 - `<PATH>`: Path to an encrypted log file, or a glob pattern. A glob skips files whose name contains `.reencrypted.` or ends in `.reencrypted` (the output of an input with no extension).
 
 **Options:**
 - `-k|--key`, `--id`, `--passphrase-env`, `--passphrase-file`: The old private key or keys, exactly as for `decrypt`.
-- `--to <PUBLIC_KEY>` (required): The new public key in PEM: RSA, ML-KEM or hybrid. ML-KEM and hybrid keys need a platform with ML-KEM; elsewhere the run exits `1` and names the requirement.
+- `--to <PUBLIC_KEY>` (required): The new public key in PEM: RSA, ML-KEM or hybrid. ML-KEM and hybrid keys need a platform with ML-KEM; elsewhere the run exits `1` and names the requirement. A private key file is refused with exit code `2`.
 - `--to-id <ID>`: Key id written into the new sessions (default: `""`). Decrypt the output with `--id` set to it.
 - `-o|--output <OUTPUT>`: Output directory or file path (default: adds `.reencrypted` to the original file name). An output that names the input is refused.
 - `-f|--force`: Replace an existing output file. Without it the file is refused and the run exits with code `2`.

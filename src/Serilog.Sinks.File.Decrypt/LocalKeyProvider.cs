@@ -23,6 +23,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
 {
     private readonly Dictionary<string, RSA> _rsaKeyCache = [];
     private readonly Dictionary<string, KemPrivateKey> _kemKeyCache = [];
+    private readonly Func<RSA> _createRsa = RSA.Create;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LocalKeyProvider"/> class with a dictionary of key IDs
@@ -61,10 +62,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
             throw new ArgumentException("No private key found.");
         }
 
-        foreach ((string key, string privateKey) in keyMap)
-        {
-            AddKey(key, privateKey, passphrase);
-        }
+        AddKeys(keyMap, passphrase);
     }
 
     /// <summary>
@@ -80,12 +78,22 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     /// <exception cref="CryptographicException">Thrown if a key is invalid, encrypted without a passphrase, or the passphrase is wrong.</exception>
     /// <exception cref="PlatformNotSupportedException">Thrown if a key is ML-KEM or hybrid and this platform has no ML-KEM support.</exception>
     public LocalKeyProvider(IEnumerable<KeyValuePair<string, string>> keys, string? passphrase)
+        : this(keys, passphrase, RSA.Create) { }
+
+    /// <summary>
+    /// <see cref="LocalKeyProvider(IEnumerable{KeyValuePair{string, string}}, string)"/> with the RSA
+    /// key objects made by <paramref name="createRsa"/>. A constructor that throws hands out no
+    /// provider, so this is how a test sees that the keys it had loaded were disposed.
+    /// </summary>
+    internal LocalKeyProvider(
+        IEnumerable<KeyValuePair<string, string>> keys,
+        string? passphrase,
+        Func<RSA> createRsa
+    )
     {
         ArgumentNullException.ThrowIfNull(keys);
-        foreach ((string keyId, string privateKey) in keys)
-        {
-            AddKey(keyId, privateKey, passphrase);
-        }
+        _createRsa = createRsa;
+        AddKeys(keys, passphrase);
 
         if (_rsaKeyCache.Count == 0 && _kemKeyCache.Count == 0)
         {
@@ -116,6 +124,26 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
     public LocalKeyProvider(string keyId, string privateKey, string? passphrase)
     {
         AddKey(keyId, privateKey, passphrase);
+    }
+
+    /// <summary>
+    /// Adds every key, disposing the ones already loaded if a later one fails: the constructor throws,
+    /// so no caller ever holds a provider to dispose.
+    /// </summary>
+    private void AddKeys(IEnumerable<KeyValuePair<string, string>> keys, string? passphrase)
+    {
+        try
+        {
+            foreach ((string keyId, string privateKey) in keys)
+            {
+                AddKey(keyId, privateKey, passphrase);
+            }
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -150,7 +178,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
 
         if (!CryptographicUtils.IsEncryptedPem(privateKey) || passphrase is null)
         {
-            _rsaKeyCache.Add(keyId, ImportKey(keyId, privateKey, passphrase));
+            AddRsaKey(keyId, ImportKey(keyId, privateKey, passphrase));
             return;
         }
 
@@ -159,7 +187,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
         CryptographicException rsaFailure;
         try
         {
-            _rsaKeyCache.Add(keyId, ImportKey(keyId, privateKey, passphrase));
+            AddRsaKey(keyId, ImportKey(keyId, privateKey, passphrase));
             return;
         }
         catch (CryptographicException ex)
@@ -191,6 +219,15 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
         }
 
         AddKemKey(keyId, kem);
+    }
+
+    private void AddRsaKey(string keyId, RSA key)
+    {
+        if (!_rsaKeyCache.TryAdd(keyId, key))
+        {
+            key.Dispose();
+            throw new ArgumentException($"An RSA key for key ID '{keyId}' was already added.");
+        }
     }
 
     private void AddKemKey(string keyId, KemPrivateKey key)
@@ -274,11 +311,11 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
         }
     }
 
-    private static RSA ImportKey(string keyId, string privateKey, string? passphrase)
+    private RSA ImportKey(string keyId, string privateKey, string? passphrase)
     {
+        RSA rsa = _createRsa();
         try
         {
-            var rsa = RSA.Create();
             if (passphrase is null)
             {
                 rsa.FromString(privateKey);
@@ -295,6 +332,7 @@ public sealed class LocalKeyProvider : IKeyProvider, IKemKeyProvider, IDisposabl
                 || ex.GetType().Name.Contains("CryptographicException")
             )
         {
+            rsa.Dispose();
             throw new CryptographicException(
                 $"Invalid RSA key for key ID '{keyId}': {ex.Message}",
                 ex

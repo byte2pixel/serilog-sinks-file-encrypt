@@ -198,6 +198,45 @@ public class LocalKeyProviderTests
 
     #region Constructor(string, string)
 
+    // Source: the 7.0.0 release review: keys loaded before a later one failed stayed undisposed,
+    // and a constructor that throws leaves the caller nothing to dispose.
+    [Theory]
+    [InlineData("second", "not a private key", typeof(CryptographicException))]
+    [InlineData("first", null, typeof(ArgumentException))]
+    public void Constructor_WhenALaterKeyFails_DisposesEveryRsaKeyItMade(
+        string secondKeyId,
+        string? secondKey,
+        Type failure
+    )
+    {
+        List<RSA> made = [];
+        RSA Create()
+        {
+            RSA rsa = RSA.Create();
+            made.Add(rsa);
+            return rsa;
+        }
+
+        Should.Throw(
+            () =>
+                new LocalKeyProvider(
+                    [
+                        new("first", _pemKeyPair.PrivateKey),
+                        new(secondKeyId, secondKey ?? _pemKeyPair.PrivateKey),
+                    ],
+                    passphrase: null,
+                    Create
+                ),
+            failure
+        );
+
+        made.Count.ShouldBe(2);
+        foreach (RSA rsa in made)
+        {
+            Should.Throw<ObjectDisposedException>(() => rsa.ExportParameters(false));
+        }
+    }
+
     [Fact]
     public void Constructor_SingleKey_WithValidXmlPrivateKey_CreatesInstanceSuccessfully()
     {

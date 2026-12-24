@@ -66,6 +66,7 @@ public enum SessionAction
 /// <param name="FailedMessages">Frames of the source that failed to decrypt.</param>
 /// <param name="Damaged">Whether the source failed verification: seal count mismatch, invalid seal or a failed frame.</param>
 /// <param name="Action">What was written for the session; in a file with no output, see <see cref="SessionAction"/>.</param>
+/// <param name="FailedAtPosition">The byte offset in the source file of the frame or seal that did not decrypt. Nothing of the session from there on was read. Null when every record decrypted.</param>
 public sealed record ReencryptSessionReport(
     int Index,
     int FormatVersion,
@@ -76,7 +77,8 @@ public sealed record ReencryptSessionReport(
     int Messages,
     int FailedMessages,
     bool Damaged,
-    SessionAction Action
+    SessionAction Action,
+    long? FailedAtPosition
 );
 
 /// <summary>

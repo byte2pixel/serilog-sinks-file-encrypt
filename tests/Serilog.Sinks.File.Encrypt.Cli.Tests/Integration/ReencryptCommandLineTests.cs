@@ -1,3 +1,4 @@
+using System.Formats.Asn1;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
@@ -282,6 +283,145 @@ public class ReencryptCommandLineTests
                 SealStatus.Sealed,
                 SealStatus.Sealed,
             ]);
+    }
+
+    // Source: the 7.0.0 release review: the report said a session was damaged without saying where.
+    // Each offset follows from the layout: the sessions before, the header, then one frame per line.
+    [Theory]
+    [InlineData("first-frame-corrupted", 0, false)]
+    [InlineData("partial-last-frame", 2, false)]
+    [InlineData("duplicate-seal", 3, true)]
+    public async Task FailedRecord_IsReportedAtItsBytePositionInTheSource(
+        string damage,
+        int framesBefore,
+        bool afterSeal
+    )
+    {
+        AddRsaTargetKey();
+        byte[] intact = Session(EncryptionKey.FromPem(_rsa.Public), "", _lines, seal: true);
+        int header =
+            intact.Length
+            - SealLength
+            - _lines.Sum(line => FrameOverhead + Encoding.UTF8.GetByteCount(line));
+        long expected =
+            intact.Length
+            + header
+            + _lines
+                .Take(framesBefore)
+                .Sum(line => FrameOverhead + Encoding.UTF8.GetByteCount(line))
+            + (afterSeal ? SealLength : 0);
+        _fileSystem.AddFile("app.log", new MockFileData([.. intact, .. DamagedLog(damage)]));
+        string[] args =
+        [
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "target_public.pem",
+        ];
+
+        CommandAppResult json = await RunAsync([.. args, "--json"]);
+        CommandAppResult table = await RunAsync(args);
+
+        using JsonDocument report = JsonDocument.Parse(json.Output);
+        JsonElement sessions = report.RootElement.GetProperty("files")[0].GetProperty("sessions");
+        sessions[0].TryGetProperty("failedAtPosition", out _).ShouldBeFalse();
+        sessions[1].GetProperty("failedAtPosition").GetInt64().ShouldBe(expected);
+        Flatten(table.Output)
+            .ShouldContain($"Session 1 could not be decrypted from byte {expected} on.");
+    }
+
+    // Source: the 7.0.0 release review: --to took an unencrypted private key, and called an
+    // encrypted one an RSA key whatever it was. A null name is one the file does not show.
+    [Theory]
+    [InlineData(KeyAlgorithm.Rsa, null, "rsa")]
+    [InlineData(KeyAlgorithm.MLKem768, null, "ml-kem-768")]
+    [InlineData(KeyAlgorithm.MLKem1024, null, "ml-kem-1024")]
+    [InlineData(KeyAlgorithm.MLKem768WithECDiffieHellmanP256, null, "ml-kem-768-p256")]
+    [InlineData(KeyAlgorithm.Rsa, "secret", null)]
+    [InlineData(KeyAlgorithm.MLKem768, "secret", null)]
+    [InlineData(KeyAlgorithm.MLKem768WithECDiffieHellmanP256, "secret", "ml-kem-768-p256")]
+    public async Task PrivateKeyAsTheNewKey_IsRefusedByItsType(
+        KeyAlgorithm algorithm,
+        string? passphrase,
+        string? name
+    )
+    {
+        Pqc.RequireOrSkip(algorithm);
+        (_, string privateKey) = CryptographicUtils.GenerateKeyPair(algorithm, passphrase);
+
+        await AssertRefusedAsPrivateKey(privateKey, name);
+    }
+
+    // Source: the same review. The file's OIDs name an ML-KEM or hybrid key, so its type is named
+    // where the key cannot be imported: a damaged one here, any on a platform without ML-KEM.
+    [Theory]
+    [InlineData(KeyAlgorithm.MLKem768, "ml-kem-768")]
+    [InlineData(KeyAlgorithm.MLKem768WithECDiffieHellmanP256, "ml-kem-768-p256")]
+    public async Task UnimportablePrivateKeyAsTheNewKey_IsStillRefusedByItsType(
+        KeyAlgorithm algorithm,
+        string name
+    )
+    {
+        Pqc.RequireOrSkip(algorithm);
+        (_, string privateKey) = CryptographicUtils.GenerateKeyPair(algorithm);
+
+        await AssertRefusedAsPrivateKey(WithHalfTheKeyBytes(privateKey), name);
+    }
+
+    [Fact]
+    public async Task XmlPrivateKeyAsTheNewKey_IsRefusedAsRsa()
+    {
+        (_, string privateKey) = CryptographicUtils.GenerateRsaKeyPair(format: KeyFormat.Xml);
+
+        await AssertRefusedAsPrivateKey(privateKey, "rsa");
+    }
+
+    // Keeps the first block's version and algorithm OID and drops half of its key bytes, so the
+    // file still says what it is but no platform can import it.
+    private static string WithHalfTheKeyBytes(string privateKey)
+    {
+        PemFields fields = PemEncoding.Find(privateKey);
+        AsnReader source = new AsnReader(
+            Convert.FromBase64String(privateKey[fields.Base64Data]),
+            AsnEncodingRules.DER
+        ).ReadSequence();
+        AsnWriter cut = new(AsnEncodingRules.DER);
+        using (cut.PushSequence())
+        {
+            cut.WriteEncodedValue(source.ReadEncodedValue().Span);
+            cut.WriteEncodedValue(source.ReadEncodedValue().Span);
+            byte[] key = source.ReadOctetString();
+            cut.WriteOctetString(key.AsSpan(0, key.Length / 2));
+        }
+
+        return new string(PemEncoding.Write("PRIVATE KEY", cut.Encode()))
+            + privateKey[fields.Location.End..];
+    }
+
+    private async Task AssertRefusedAsPrivateKey(string privateKey, string? name)
+    {
+        _fileSystem.AddFile("new_private.pem", new MockFileData(privateKey));
+        _fileSystem.AddFile(
+            "app.log",
+            new MockFileData(Session(EncryptionKey.FromPem(_rsa.Public), "", _lines, seal: true))
+        );
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "new_private.pem"
+        );
+
+        result.ExitCode.ShouldBe(ExitCodes.UsageError);
+        string type = name is null ? "" : $" ({name})";
+        Flatten(result.Output)
+            .ShouldContain($"'new_private.pem' is a private key{type}, not a public key.");
+        _fileSystem.AllFiles.ShouldNotContain(f => f.Contains(".reencrypted"));
     }
 
     // Exit 4, not 6: a file whose every header fails is the wrong key, which the documented exit

@@ -1,4 +1,4 @@
-#:sdk Cake.Sdk@6.2.0
+#:sdk Cake.Sdk@7.1.0
 
 const string Solution = "./serilog-sinks-file-encrypt.sln";
 const string CoverageDir = "./.coverage";
@@ -144,6 +144,9 @@ Task("Publish-NuGet")
                 {
                     Source = "https://api.nuget.org/v3/index.json",
                     ApiKey = apiKey,
+                    // A release whose push stopped halfway is rerun; packages are immutable once
+                    // uploaded, so the ones already there are passed over.
+                    SkipDuplicate = true,
                 }
             );
         }

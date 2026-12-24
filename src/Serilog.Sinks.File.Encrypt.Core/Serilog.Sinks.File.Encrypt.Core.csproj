@@ -8,6 +8,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Serilog.Sinks.File.Encrypt" />
     <InternalsVisibleTo Include="Serilog.Sinks.File.Decrypt" />
+    <InternalsVisibleTo Include="Serilog.Sinks.File.Encrypt.Cli" />
     <InternalsVisibleTo Include="Serilog.Sinks.File.Encrypt.Tests" />
     <InternalsVisibleTo Include="Serilog.Sinks.File.Decrypt.Tests" />
     <InternalsVisibleTo Include="Serilog.Sinks.File.Tests.Shared" />
