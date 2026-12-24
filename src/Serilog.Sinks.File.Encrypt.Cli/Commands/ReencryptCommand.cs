@@ -583,14 +583,15 @@ public sealed class ReencryptCommand(
             writer.Info(table);
         }
 
-        foreach (ReencryptSessionReport session in report.Sessions)
+        foreach (
+            ReencryptSessionReport session in report.Sessions.Where(s =>
+                s.FailedAtPosition is not null
+            )
+        )
         {
-            if (session.FailedAtPosition is { } position)
-            {
-                writer.Warning(
-                    $"  [yellow]⚠ Session {session.Index} could not be decrypted from byte {position} on.[/]"
-                );
-            }
+            writer.Warning(
+                $"  [yellow]⚠ Session {session.Index} could not be decrypted from byte {session.FailedAtPosition} on.[/]"
+            );
         }
 
         foreach (FailedHeaderReport header in report.FailedHeaders)
