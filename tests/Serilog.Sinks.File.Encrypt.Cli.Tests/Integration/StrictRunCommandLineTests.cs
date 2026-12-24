@@ -18,7 +18,7 @@ public sealed class StrictRunCommandLineTests
 
     private static readonly string _output = Path.Join("logs", "app.decrypted.log");
 
-    private readonly MockFileSystem _fileSystem = new();
+    private readonly LogFileSystem _fileSystem = new();
     private readonly EncryptionKey _key;
 
     public StrictRunCommandLineTests()
@@ -69,6 +69,30 @@ public sealed class StrictRunCommandLineTests
 
         repeated.ExitCode.ShouldBe(ExitCodes.Success);
         _fileSystem.File.ReadAllText(_output).ShouldBe(LastLine);
+    }
+
+    [Fact]
+    public async Task LogEndingInsideTheFirstMessageLength_LeavesNoOutput()
+    {
+        // Leaves two of the four length bytes: the message's text and 16-byte tag and the 28-byte
+        // seal go as well. The reader reports this cut, and no other, as an IOException.
+        AddLog("app.log", Session(LastLine, KeyId)[..^(2 + LastLine.Length + 16 + 28)]);
+
+        CommandAppResult result = await DecryptStrictAsync("app.log", "private.pem", KeyId);
+
+        result.ExitCode.ShouldBe(ExitCodes.RuntimeFailure);
+        _fileSystem.File.Exists(_output).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task EmptyOutputThatCannotBeRemoved_FailsOnlyThatFile_AndReportsTheRun()
+    {
+        _fileSystem.RefusesDeletes = true;
+        byte[] log = Session("2026-12-02 09:00:00 [INF] Second day\n", "app-2027");
+
+        await RunFailsOnlyTheSecondLogAsync(log, "No private key found");
+
+        _fileSystem.File.Exists(Path.Join("logs", "app20261202.decrypted.log")).ShouldBeTrue();
     }
 
     [Fact]
@@ -150,5 +174,31 @@ public sealed class StrictRunCommandLineTests
         }
 
         return session.ToArray();
+    }
+
+    /// <summary>
+    /// The mock file system, which can also refuse to delete files, as a folder without delete
+    /// permission does.
+    /// </summary>
+    private sealed class LogFileSystem : MockFileSystem
+    {
+        public bool RefusesDeletes { get; set; }
+
+        public override IFile File => new LogFile(this);
+
+        private sealed class LogFile(LogFileSystem fileSystem) : MockFile(fileSystem)
+        {
+            public override void Delete(string path)
+            {
+                if (fileSystem.RefusesDeletes)
+                {
+                    throw new UnauthorizedAccessException(
+                        $"Access to the path '{path}' is denied."
+                    );
+                }
+
+                base.Delete(path);
+            }
+        }
     }
 }
