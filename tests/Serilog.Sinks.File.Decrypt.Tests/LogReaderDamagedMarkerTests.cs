@@ -1,11 +1,11 @@
 namespace Serilog.Sinks.File.Decrypt.Tests;
 
 /// <summary>
-/// What <see cref="ErrorHandlingMode.Skip"/> reports for a session whose 8-byte start marker is
-/// damaged. Source: a defect found while fixing <c>decrypt --require-sealed</c> for 7.0.0: such a
-/// session was missing from the output while <see cref="DecryptionResult.AllSessionsSealed"/> was
-/// true. The reports for a v1 log with a damaged message, and for an input that is no encrypted log,
-/// had to stay as they were.
+/// What the reader reports for a session whose 8-byte start marker is damaged, or cut off by the end
+/// of the file. Source: two defects found while fixing <c>decrypt --require-sealed</c> for 7.0.0:
+/// <see cref="DecryptionResult.AllSessionsSealed"/> was true for both logs, and a cut-off marker
+/// passed <c>--strict</c> as well. The reports for a v1 log with a damaged message, and for an input
+/// that is no encrypted log, had to stay as they were.
 /// </summary>
 public sealed class LogReaderDamagedMarkerTests : EncryptionTestBase
 {
@@ -58,6 +58,56 @@ public sealed class LogReaderDamagedMarkerTests : EncryptionTestBase
         result.AllSessionsSealed.ShouldBeFalse();
     }
 
+    // Four bytes are the fewest that end the session before them; eight are a whole marker.
+    [Theory]
+    [InlineData(4)]
+    [InlineData(7)]
+    public async Task LastSession_CutOffInsideItsMarker_CountsAsAFailedHeader(int bytesLeft)
+    {
+        (string text, DecryptionResult result) = await DecryptAsync([
+            .. CreateEncryptedStream(Later).ToArray(),
+            .. CryptographicUtils.MagicBytes[..bytesLeft],
+        ]);
+
+        text.ShouldBe(Later);
+        result.FailedHeaders.ShouldBe(1);
+        result.Sessions.Select(s => s.SealStatus).ShouldBe([SealStatus.Sealed]);
+        result.AllSessionsSealed.ShouldBeFalse();
+    }
+
+    // A writer stopped twice: while sealing one session, then while starting the next.
+    [Fact]
+    public async Task LastSession_CutOffInsideItsMarker_AfterABareSealMarker_CountsAsAFailedHeader()
+    {
+        byte[] first = CreateEncryptedStream(Later).ToArray();
+
+        (string text, DecryptionResult result) = await DecryptAsync([
+            .. first[..^EncryptionConstants.SealRecordRemainderLength],
+            .. CryptographicUtils.MagicBytes[..6],
+        ]);
+
+        text.ShouldBe(Later);
+        result.FailedHeaders.ShouldBe(1);
+        result.Sessions.Select(s => s.SealStatus).ShouldBe([SealStatus.Unsealed]);
+    }
+
+    [Fact]
+    public async Task LastSession_CutOffInsideItsMarker_FailsInThrowExceptionMode()
+    {
+        byte[] first = CreateEncryptedStream(Later).ToArray();
+        DecryptionOptions strict = new()
+        {
+            KeyProvider = DecryptOptions.KeyProvider,
+            ErrorHandlingMode = ErrorHandlingMode.ThrowException,
+        };
+
+        CryptographicException ex = await Should.ThrowAsync<CryptographicException>(() =>
+            DecryptAsync([.. first, .. CryptographicUtils.MagicBytes[..6]], strict)
+        );
+
+        ex.Message.ShouldContain($"position {first.Length} is cut off");
+    }
+
     [Fact]
     public async Task V1SessionWithADamagedMessage_IsNoFailedHeader_AndStaysAllSealed()
     {
@@ -78,24 +128,28 @@ public sealed class LogReaderDamagedMarkerTests : EncryptionTestBase
         result.AllSessionsSealed.ShouldBeTrue();
     }
 
-    [Fact]
-    public async Task InputWithoutAnySession_HasNoFailedHeader()
+    // The second input is shorter than a start marker.
+    [Theory]
+    [InlineData("2026-12-23 10:00:00 [INF] a log that was never encrypted\n")]
+    [InlineData("ready\n")]
+    public async Task InputWithoutAnySession_HasNoFailedHeader(string content)
     {
-        (_, DecryptionResult result) = await DecryptAsync(
-            Encoding.UTF8.GetBytes("2026-12-23 10:00:00 [INF] a log that was never encrypted\n")
-        );
+        (_, DecryptionResult result) = await DecryptAsync(Encoding.UTF8.GetBytes(content));
 
         result.NothingDecrypted.ShouldBeTrue();
         result.FailedHeaders.ShouldBe(0);
     }
 
-    private async Task<(string Text, DecryptionResult Result)> DecryptAsync(byte[] log)
+    private async Task<(string Text, DecryptionResult Result)> DecryptAsync(
+        byte[] log,
+        DecryptionOptions? options = null
+    )
     {
         using MemoryStream output = new();
         DecryptionResult result = await DecryptionUtils.DecryptLogFileAsync(
             CreateMemoryStream(log),
             output,
-            DecryptOptions,
+            options ?? DecryptOptions,
             cancellationToken: TestContext.Current.CancellationToken
         );
         return (Encoding.UTF8.GetString(output.ToArray()), result);

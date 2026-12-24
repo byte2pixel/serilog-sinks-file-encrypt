@@ -405,13 +405,13 @@ public sealed class LogReader : IDisposable
         // persisting only the 4-byte marker and the file was appended to on restart: a partially
         // written seal, not tampering. Leave the stream positioned at the header so the next
         // read finds the magic bytes and the appended session processes normally; this session
-        // finalizes as unsealed.
-        if (remainingBytes >= CryptographicUtils.MagicBytes.Length)
+        // finalizes as unsealed. The end of the file may cut that header off inside its own marker.
+        if (remainingBytes >= sizeof(int))
         {
-            byte[] peek = new byte[CryptographicUtils.MagicBytes.Length];
+            byte[] peek = new byte[Math.Min(remainingBytes, CryptographicUtils.MagicBytes.Length)];
             await _input.ReadExactlyAsync(peek, cancellationToken);
-            _input.Position -= CryptographicUtils.MagicBytes.Length;
-            if (peek.AsSpan().SequenceEqual(CryptographicUtils.MagicBytes))
+            _input.Position -= peek.Length;
+            if (CryptographicUtils.MagicBytes.AsSpan().StartsWith(peek))
             {
                 _logger?.Information(
                     "Seal marker followed by a new session header at position {Position}; treating as a partially written seal, session remains unsealed.",
@@ -566,6 +566,7 @@ public sealed class LogReader : IDisposable
         {
             if (!IsRoomForMagicBytes())
             {
+                await ProcessCutOffMarkerAsync(cancellationToken);
                 _state = ReaderState.Completed;
                 return;
             }
@@ -602,6 +603,42 @@ public sealed class LogReader : IDisposable
                 ResyncAtNextHeader();
             }
         }
+    }
+
+    /// <summary>
+    /// Reports a session whose start marker the end of the file cuts off, which is what a writer
+    /// stopped while starting the session leaves. Any other bytes too few for a marker are ignored.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="CryptographicException">Thrown for such a session in <see cref="ErrorHandlingMode.ThrowException"/> mode.</exception>
+    private async Task ProcessCutOffMarkerAsync(CancellationToken cancellationToken)
+    {
+        // The first four bytes decide, as they do for the end of a session in ProcessMessagesAsync.
+        byte[] start = new byte[sizeof(int)];
+        int bytesRead = await _input.ReadAtLeastAsync(
+            start,
+            start.Length,
+            throwOnEndOfStream: false,
+            cancellationToken
+        );
+        if (
+            bytesRead < start.Length
+            || BinaryPrimitives.ReadInt32BigEndian(start) != EncryptionConstants.MagicByteDetection
+        )
+        {
+            return;
+        }
+
+        string reason =
+            $"The session start marker at position {_nextSyncPosition} is cut off by the end of the file.";
+        if (_options.ErrorHandlingMode == ErrorHandlingMode.ThrowException)
+        {
+            throw new CryptographicException(reason);
+        }
+
+        _logger?.Error("Header processing error: {Reason}", reason);
+        _failedHeaders++;
+        _sink.HeaderFailed(_nextSyncPosition, reason);
     }
 
     /// <summary>
