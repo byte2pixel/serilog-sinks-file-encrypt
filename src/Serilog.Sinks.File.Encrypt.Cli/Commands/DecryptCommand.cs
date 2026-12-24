@@ -331,6 +331,9 @@ public sealed class DecryptCommand(
             // are never reported under the next file's name.
             kemKeyProvider.TakeUnsupported();
 
+            // False until this run has created the output, so a file that fails before then never
+            // costs the output of an earlier run.
+            bool outputCreated = false;
             try
             {
                 writer.Info($"[cyan]⧗ Decrypting:[/] {inputFile}");
@@ -342,6 +345,7 @@ public sealed class DecryptCommand(
                 await using (FileSystemStream inputStream = fileSystem.File.OpenRead(inputFile))
                 await using (FileSystemStream outputStream = fileSystem.File.Create(outputFile))
                 {
+                    outputCreated = true;
                     result = await DecryptionUtils.DecryptLogFileAsync(
                         inputStream,
                         outputStream,
@@ -400,7 +404,8 @@ public sealed class DecryptCommand(
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 writer.Error($"[red]✗ Failed:[/] {inputFile} - {ex.Message}");
-                reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Failed, ex.Message));
+                string? output = outputCreated ? RemoveEmptyOutput(outputFile) : outputFile;
+                reports.Add(EmptyReport(inputFile, output, FileOutcome.Failed, ex.Message));
             }
             catch (Exception ex)
                 when (ex
@@ -415,11 +420,40 @@ public sealed class DecryptCommand(
                 // Either can hold for this file alone: one folder may hold logs of several versions
                 // and keys.
                 writer.Error($"[red]✗ Decryption failed:[/] {inputFile} - {ex.Message}");
-                reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Failed, ex.Message));
+                string? output = outputCreated ? RemoveEmptyOutput(outputFile) : outputFile;
+                reports.Add(EmptyReport(inputFile, output, FileOutcome.Failed, ex.Message));
             }
         }
 
         return reports;
+    }
+
+    /// <summary>
+    /// Removes the output of a failed file when nothing was decrypted into it, so the next run is
+    /// not refused because of it. An output that holds decrypted messages stays.
+    /// </summary>
+    /// <returns>The output when it is still there, or <c>null</c> when it was removed.</returns>
+    private string? RemoveEmptyOutput(string outputFile)
+    {
+        try
+        {
+            if (fileSystem.FileInfo.New(outputFile).Length > 0)
+            {
+                return outputFile;
+            }
+
+            fileSystem.File.Delete(outputFile);
+            writer.Info($"  [dim]Removed empty output file {outputFile}[/]");
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // An exception from here would end the whole run without its summary.
+            writer.Warning(
+                $"[yellow]⚠ Could not remove empty output file[/] {outputFile} - {ex.Message}"
+            );
+            return outputFile;
+        }
     }
 
     private static FileReport MapReport(
