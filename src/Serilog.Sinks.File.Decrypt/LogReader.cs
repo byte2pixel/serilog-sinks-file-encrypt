@@ -199,6 +199,12 @@ public sealed class LogReader : IDisposable
                 throw new InvalidOperationException("No active session for message decryption");
             }
 
+            if (_context.SealSeen && _input.Length - _input.Position < sizeof(int))
+            {
+                await ProcessShortTailAfterSealAsync(cancellationToken);
+                return;
+            }
+
             // Read 4-byte length prefix (big-endian)
             byte[] lengthBuffer = new byte[sizeof(int)];
             await _input.ReadExactlyAsync(lengthBuffer, cancellationToken);
@@ -234,10 +240,7 @@ public sealed class LogReader : IDisposable
             // Nothing but a new session header (handled above) may legitimately follow the seal.
             if (_context.SealSeen)
             {
-                _context.SealStatus = SealStatus.SealInvalid;
-                throw new CryptographicException(
-                    "Encrypted data encountered after the end-of-log seal record."
-                );
+                throw DataAfterSeal();
             }
 
             // Validate the length prefix before allocating. A corrupt or malicious value
@@ -292,6 +295,39 @@ public sealed class LogReader : IDisposable
             // header as a lost session. These bytes belong to the session counted just above.
             ResyncAtNextHeader();
         }
+    }
+
+    /// <summary>
+    /// Handles a file that ends one to three bytes after the seal, too few for a length prefix.
+    /// The rule is the one for longer data: the beginning of a session start marker is a session
+    /// cut off by the end of the file, and anything else makes the seal invalid.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <exception cref="CryptographicException">Thrown for bytes that do not start a session.</exception>
+    private async Task ProcessShortTailAfterSealAsync(CancellationToken cancellationToken)
+    {
+        byte[] tail = new byte[_input.Length - _input.Position];
+        await _input.ReadExactlyAsync(tail, cancellationToken);
+        if (!CryptographicUtils.MagicBytes.AsSpan().StartsWith(tail))
+        {
+            throw DataAfterSeal();
+        }
+
+        FinalizeSession();
+        ReplaceContext(DecryptionContext.Empty);
+        ReportCutOffMarker();
+        _state = ReaderState.Completed;
+    }
+
+    /// <summary>
+    /// Marks the session's seal invalid and returns the error for data that follows it.
+    /// </summary>
+    private CryptographicException DataAfterSeal()
+    {
+        _context.SealStatus = SealStatus.SealInvalid;
+        return new CryptographicException(
+            $"Unexpected data after the end-of-log seal record at position {_nextSyncPosition}."
+        );
     }
 
     private async Task ReadAndDecryptMessage(
@@ -629,6 +665,15 @@ public sealed class LogReader : IDisposable
             return;
         }
 
+        ReportCutOffMarker();
+    }
+
+    /// <summary>
+    /// Counts the session at the sync position, whose start marker is cut off, as a failed header.
+    /// </summary>
+    /// <exception cref="CryptographicException">Thrown instead in <see cref="ErrorHandlingMode.ThrowException"/> mode.</exception>
+    private void ReportCutOffMarker()
+    {
         string reason =
             $"The session start marker at position {_nextSyncPosition} is cut off by the end of the file.";
         if (_options.ErrorHandlingMode == ErrorHandlingMode.ThrowException)
