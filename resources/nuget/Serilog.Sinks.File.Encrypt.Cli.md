@@ -128,7 +128,7 @@ serilog-encrypt decrypt app.log -k rsa_private_key.pem --id A -k pq_private_key.
 - `--id <KEY_ID>`: The key ID that was supplied to `EncryptHooks` during encryption (default: `""` — matches files encrypted without a key ID). With several keys, give one `--id` to use it for every key, or one `--id` per `-k` in the same order; any other count is a usage error (exit 2). One key ID can hold one RSA key and one post-quantum key, so a key rotated from RSA to ML-KEM may keep its ID.
 - `-o|--output <OUTPUT>`: Output directory or file path (default: adds `.decrypted` to original filename)
 - `-f|--force`: Overwrite existing output files. Without it, a file whose output already exists is refused (skipped) and the run exits with code 2.
-- `-s|--strict`: Fail immediately on first decryption error (default: continues processing all files)
+- `-s|--strict`: Fail a file at its first decryption error (default: skip what cannot be decrypted). The run goes on to the other files and the summary, and exits with code 1.
 - `--require-sealed`: Treat sessions without a verified end-of-log seal (crashed, truncated, undecryptable, or v1-format) as errors: the run exits with code 5, or fails the file immediately when combined with `--strict`.
 - `--json`: Write a machine-readable JSON report to stdout (`schemaVersion: 1` — per-file outcomes, per-session seal status and key algorithm, run summary, exit code); all human-facing text goes to stderr so stdout stays parseable. Each session's `keyAlgorithm` (v7.0.0+) uses the `--algorithm` names: `rsa`, `ml-kem-768`, `ml-kem-1024` or `ml-kem-768-p256`.
 - `--audit-log <PATH>`: Write detailed audit information to a rolling log file (max 10 MB, 7 retained files). If omitted, a randomly-named file is created in the temp directory.
@@ -152,7 +152,7 @@ When several conditions apply across a multi-file run, the highest-priority code
 
 **Features:**
 - Memory-optimized for large log files
-- Simple error handling: continues on errors by default, or use `--strict` to fail fast
+- Simple error handling: skips what it cannot decrypt by default, or use `--strict` to fail a file at its first error
 - Per-session **seal verification** (v6.0.0+ logs): reports whether each session was cleanly closed and complete, warns on unsealed (crashed or truncated) sessions, and flags detected truncation or tampering
 - Batch processing with glob patterns
 - Automatically skips files whose name contains `.decrypted.` or ends in `.decrypted` (the output of an input with no extension) to prevent re-decryption
@@ -279,10 +279,11 @@ serilog-encrypt decrypt "logs/*.log" -k private_key.pem --id my-app-key-2026
 ```
 
 **Strict Mode:**
-Stop immediately on first error (useful for validation):
+Fail a file at its first error (useful for validation), whether it is damaged, uses a format version this tool does not know, or needs a key you did not pass:
 ```bash
-serilog-encrypt decrypt app.log -k private_key.pem --strict
+serilog-encrypt decrypt "logs/*.log" -k private_key.pem --strict
 ```
+The run still goes on to the other files, prints the summary (and the `--json` report), and exits with code 1.
 
 **Seal Verification (v2-format logs, v6.0.0+):**
 Each decrypted session's end-of-log seal status is reported: `✓ All N session(s) sealed and complete` for verified logs, a warning for unsealed sessions (the application crashed or the tail was truncated — indistinguishable), and an error when a sealed log's tail was provably truncated or the seal was tampered with. A session that could not be decrypted is counted as a failed header, and the `✓ All N session(s)` line is not printed for that file. The same holds for data at the start of the file that is not a session header, because it can be a session whose start marker is damaged. To fail on anything that is not verified complete:

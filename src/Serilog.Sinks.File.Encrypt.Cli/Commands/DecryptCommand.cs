@@ -64,11 +64,12 @@ public sealed class DecryptCommand(
         public bool Force { get; init; }
 
         /// <summary>
-        /// Fail immediately on first decryption error instead of continuing with remaining files.
+        /// Fail a file at its first decryption error instead of skipping what cannot be decrypted.
+        /// The remaining files are still processed.
         /// </summary>
         [CommandOption("-s|--strict")]
         [Description(
-            "Fail immediately on first decryption error (default: false, continues processing)"
+            "Fail a file at its first decryption error and go on to the next file (default: false, skips what cannot be decrypted)"
         )]
         [DefaultValue(false)]
         public bool Strict { get; init; }
@@ -401,16 +402,18 @@ public sealed class DecryptCommand(
                 writer.Error($"[red]✗ Failed:[/] {inputFile} - {ex.Message}");
                 reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Failed, ex.Message));
             }
-            catch (Exception ex) when (ex is CryptographicException or InvalidDataException)
+            catch (Exception ex)
+                when (ex
+                        is CryptographicException
+                            or InvalidDataException
+                            or NotSupportedException
+                            or InvalidOperationException
+                )
             {
-                // With --strict the reader throws InvalidDataException for damage it sees without
-                // decrypting, such as a wrong start marker or frame length.
-                writer.Error($"[red]✗ Decryption failed:[/] {inputFile} - {ex.Message}");
-                reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Failed, ex.Message));
-            }
-            catch (PlatformNotSupportedException ex)
-            {
-                // --strict stops at the first session this platform cannot read.
+                // With --strict the reader throws NotSupportedException for a format version or
+                // platform it cannot read, and InvalidOperationException for a key id without a key.
+                // Either can hold for this file alone: one folder may hold logs of several versions
+                // and keys.
                 writer.Error($"[red]✗ Decryption failed:[/] {inputFile} - {ex.Message}");
                 reports.Add(EmptyReport(inputFile, outputFile, FileOutcome.Failed, ex.Message));
             }
