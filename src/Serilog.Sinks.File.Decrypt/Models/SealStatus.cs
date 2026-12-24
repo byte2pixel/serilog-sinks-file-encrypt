@@ -37,9 +37,9 @@ public enum SealStatus
     SealCountMismatch = 3,
 
     /// <summary>
-    /// The seal record failed authentication, a duplicate seal was encountered, or additional
-    /// records appeared after the seal. Indicates tampering with or corruption of the session's
-    /// tail.
+    /// The seal record failed authentication, a duplicate seal was encountered, or data other than
+    /// a new session appeared after the seal, even a single byte such as a line break added by
+    /// another tool. Indicates tampering with or corruption of the session's tail.
     /// </summary>
     SealInvalid = 4,
 }

@@ -2,10 +2,11 @@ namespace Serilog.Sinks.File.Decrypt.Tests;
 
 /// <summary>
 /// What the reader reports for a session whose 8-byte start marker is damaged, or cut off by the end
-/// of the file. Source: two defects found while fixing <c>decrypt --require-sealed</c> for 7.0.0:
-/// <see cref="DecryptionResult.AllSessionsSealed"/> was true for both logs, and a cut-off marker
-/// passed <c>--strict</c> as well. The reports for a v1 log with a damaged message, and for an input
-/// that is no encrypted log, had to stay as they were.
+/// of the file, and for stray bytes in its place. Source: defects found while fixing
+/// <c>decrypt --require-sealed</c> for 7.0.0: <see cref="DecryptionResult.AllSessionsSealed"/> was
+/// true for these logs, and a marker cut off after four bytes or more passed <c>--strict</c> as well.
+/// The reports for a v1 log with a damaged message, and for an input that is no encrypted log, had
+/// to stay as they were.
 /// </summary>
 public sealed class LogReaderDamagedMarkerTests : EncryptionTestBase
 {
@@ -58,8 +59,11 @@ public sealed class LogReaderDamagedMarkerTests : EncryptionTestBase
         result.AllSessionsSealed.ShouldBeFalse();
     }
 
-    // Four bytes are the fewest that end the session before them; eight are a whole marker.
+    // Fewer than four bytes are too few for a length prefix, so the reader handles them apart; eight
+    // are a whole marker.
     [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
     [InlineData(4)]
     [InlineData(7)]
     public async Task LastSession_CutOffInsideItsMarker_CountsAsAFailedHeader(int bytesLeft)
@@ -72,6 +76,23 @@ public sealed class LogReaderDamagedMarkerTests : EncryptionTestBase
         text.ShouldBe(Later);
         result.FailedHeaders.ShouldBe(1);
         result.Sessions.Select(s => s.SealStatus).ShouldBe([SealStatus.Sealed]);
+        result.AllSessionsSealed.ShouldBeFalse();
+    }
+
+    // A line break added by another tool, and zeros a file system left after a power loss.
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\0\0\0")]
+    public async Task OneToThreeStrayBytes_AfterTheSeal_MakeItInvalid(string stray)
+    {
+        (string text, DecryptionResult result) = await DecryptAsync([
+            .. CreateEncryptedStream(Later).ToArray(),
+            .. Encoding.UTF8.GetBytes(stray),
+        ]);
+
+        text.ShouldBe(Later);
+        result.FailedHeaders.ShouldBe(0);
+        result.Sessions.Select(s => s.SealStatus).ShouldBe([SealStatus.SealInvalid]);
         result.AllSessionsSealed.ShouldBeFalse();
     }
 
@@ -91,8 +112,10 @@ public sealed class LogReaderDamagedMarkerTests : EncryptionTestBase
         result.Sessions.Select(s => s.SealStatus).ShouldBe([SealStatus.Unsealed]);
     }
 
-    [Fact]
-    public async Task LastSession_CutOffInsideItsMarker_FailsInThrowExceptionMode()
+    [Theory]
+    [InlineData(2)]
+    [InlineData(6)]
+    public async Task LastSession_CutOffInsideItsMarker_FailsInThrowExceptionMode(int bytesLeft)
     {
         byte[] first = CreateEncryptedStream(Later).ToArray();
         DecryptionOptions strict = new()
@@ -102,7 +125,7 @@ public sealed class LogReaderDamagedMarkerTests : EncryptionTestBase
         };
 
         CryptographicException ex = await Should.ThrowAsync<CryptographicException>(() =>
-            DecryptAsync([.. first, .. CryptographicUtils.MagicBytes[..6]], strict)
+            DecryptAsync([.. first, .. CryptographicUtils.MagicBytes[..bytesLeft]], strict)
         );
 
         ex.Message.ShouldContain($"position {first.Length} is cut off");
