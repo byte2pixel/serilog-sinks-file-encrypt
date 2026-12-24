@@ -153,11 +153,30 @@ try
 {
     await DecryptionUtils.DecryptLogFileAsync(input, output, strictOptions);
 }
-catch (CryptographicException ex)
+catch (Exception ex)
+    when (ex
+            is CryptographicException
+                or InvalidDataException
+                or EndOfStreamException
+                or NotSupportedException
+                or InvalidOperationException
+    )
 {
     Console.WriteLine($"Decryption failed: {ex.Message}");
 }
 ```
+
+In `ThrowException` mode the exception type tells what stopped the reader:
+
+| Exception | Thrown when |
+|-----------|-------------|
+| `CryptographicException` | The key does not match, or a header, message or seal was altered. Also when the end of the file cuts off a session header, when messages are missing before an intact seal, when `RequireSealed` is set and a session is not verified as sealed, and when the file is empty or holds no message. |
+| `InvalidDataException` | The bytes do not follow the format: a damaged session start marker, a message length that is invalid or runs past the end of the file, a malformed v3 header, or a file that is not an encrypted log. |
+| `EndOfStreamException` | The file ends inside the 4-byte length in front of a message. |
+| `NotSupportedException` | The session uses a format version, key-protection suite or critical header extension that this version of the package does not know. |
+| `InvalidOperationException` | No key is loaded for the session's key id, or the provider the session needs (`KeyProvider` or `KemKeyProvider`) is not set. |
+
+An exception of any other type from your own `IKeyProvider` or `IKemKeyProvider` reaches the caller unchanged.
 
 ## Verifying completeness (seal status)
 
@@ -316,7 +335,7 @@ public sealed record DecryptionOptions
 public enum ErrorHandlingMode
 {
     Skip           = 0,  // Skip corrupted sections silently (DEFAULT)
-    ThrowException = 1   // Throw CryptographicException on first error
+    ThrowException = 1   // Throw on the first error; "Error Handling" above lists the exception types
 }
 ```
 

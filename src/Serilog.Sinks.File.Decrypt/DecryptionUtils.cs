@@ -43,7 +43,7 @@ public static class DecryptionUtils
     /// <exception cref="ArgumentNullException">Thrown when any string parameter is null or whitespace.</exception>
     /// <exception cref="FileNotFoundException">Thrown when <paramref name="encryptedFilePath"/> does not exist.</exception>
     /// <exception cref="System.Security.Cryptography.CryptographicException">Thrown when decryption fails due to wrong key, corrupted data, or invalid format.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the input file does not contain valid encryption markers.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when <paramref name="options"/> sets no key provider, and in <see cref="ErrorHandlingMode.ThrowException"/> mode when it holds no key for a session. That mode can throw further types; see <see cref="ErrorHandlingMode.ThrowException"/>.</exception>
     /// <exception cref="IOException">Thrown when file access fails due to permissions or locking issues.</exception>
     /// <exception cref="OperationCanceledException">Thrown when the operation is canceled via <paramref name="cancellationToken"/>.</exception>
     /// <remarks>
