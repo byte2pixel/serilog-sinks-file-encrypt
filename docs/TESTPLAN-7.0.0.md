@@ -174,10 +174,10 @@ Throughout: `$env:SERILOG_ENCRYPT_PASSPHRASE = $env:TP_PASS`.
 - [ ] **4.13 Stray bytes after the last seal:**
   ```powershell
   $b = [IO.File]::ReadAllBytes("$SB\logs\mixed.log")
-  [IO.File]::WriteAllBytes("$SB\logs\stray.log", $b + $b[0..1])
+  [IO.File]::WriteAllBytes("$SB\logs\stray.log", $b + [byte[]](13, 10))
   serilog-encrypt decrypt $SB\logs\stray.log -k $SB\rsa\private_key.pem -k $SB\hybrid\private_key.pem --id console-key-2026 --require-sealed
   ```
-  → exit 5, with both sessions decrypted.
+  → exit 5, with both sessions decrypted and the last session's seal shown as `Invalid`.
 - [ ] **4.14 `--strict` finishes the run after a file that fails:**
   ```powershell
   New-Item -ItemType Directory -Force $SB\strict | Out-Null
