@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- The `serilog-encrypt` tool now ships `Microsoft.Extensions.DependencyInjection` 10.0.16 instead of 9.0.9, because the .NET 9 line stopped getting fixes on November 10, 2026. Commands, options, output and exit codes are unchanged. The libraries do not use this package.
+
+---
+
 ## [7.0.0] - 2026-12-24
 
 ### Added
