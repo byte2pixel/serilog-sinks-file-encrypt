@@ -47,6 +47,10 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 - New exit code `6`: a file held damaged sessions or undecryptable bytes and was not written.
 - Re-encryption cannot protect copies of old logs that were already taken; the [post-quantum guide](docs/post-quantum.md) says so and covers the switch.
 
+### Changed
+
+- The package descriptions and tags name post-quantum keys, and the CLI's also name `reencrypt`. The `Serilog.Sinks.File.Encrypt` package page opens with the 7.0.0 breaking changes, and the security policy lists 7.x as supported.
+
 ### Fixed
 
 - The reader finds the next session header however far past unreadable data it is. Before, it searched only the first 8 KiB, so one damaged session, or a session under a key you did not pass, could hide every session after it: `decrypt` reported fewer messages or none, sometimes with exit code `0`. Every release since 3.0.0 had this defect; decrypt such logs again with 7.0.0.

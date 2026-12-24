@@ -9,6 +9,15 @@
 A [Serilog.File.Sink](https://github.com/serilog/serilog-sinks-file) hook that encrypts log files with AES-256-GCM, using RSA or post-quantum ML-KEM keys to protect each session's key. This package provides secure logging by encrypting log data before writing to disk, ensuring sensitive information remains protected.
 
 > [!WARNING]
+> **v7.0.0 Breaking Changes**
+> - **.NET 8 is no longer supported.** The package targets `net10.0` only; applications on .NET 8 stay on a `6.*` version.
+> - **New v3 on-disk format** for ML-KEM and hybrid ML-KEM-768 + P-256 keys. RSA keys keep writing v2, exactly as 6.x does.
+> - **Upgrade every reader first.** Readers older than 7.0.0 cannot read v3. Move all readers to 7.0.0 before a writer switches to a post-quantum key, and start a new log file at the switch.
+> - `serilog-encrypt generate` now writes a hybrid key pair unless told otherwise; pass `--algorithm rsa` for an RSA key.
+>
+> See the [CHANGELOG](https://github.com/byte2pixel/serilog-sinks-file-encrypt/blob/main/CHANGELOG.md) for every change.
+
+> [!WARNING]
 > **v6.0.0 Breaking Changes**
 > The writer now emits the **v2 on-disk format**: every frame binds its session and position into the AES-GCM authenticated data, and a cleanly closed log ends with an authenticated **end-of-log seal**, making truncation, reordering, and splicing detectable ([#83](https://github.com/byte2pixel/serilog-sinks-file-encrypt/issues/83)).
 >   - v6 readers still decrypt v1-format files produced by v3.x–v5.x; **v5.x and earlier cannot read v6 files**.

@@ -5,7 +5,8 @@
     <IsPackable>true</IsPackable>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>serilog-encrypt</ToolCommandName>
-    <Description>A CLI tool to generate encryption keys for Serilog.Sinks.File.Encrypt as well as decrypt log files.</Description>
+    <Description>A CLI tool for Serilog.Sinks.File.Encrypt: generate post-quantum (ML-KEM and hybrid) or RSA keys, decrypt log files, and reencrypt old logs under a new key.</Description>
+    <PackageTags>$(PackageTags);reencrypt</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

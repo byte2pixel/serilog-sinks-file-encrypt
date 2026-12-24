@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>net10.0</TargetFrameworks>
     <IsPackable>true</IsPackable>
-    <Description>A library to decrypt log files encrypted with Serilog.Sinks.File.Encrypt.</Description>
+    <Description>A library to decrypt log files encrypted with Serilog.Sinks.File.Encrypt, including those written with post-quantum (ML-KEM and hybrid) keys.</Description>
   </PropertyGroup>
 
   <ItemGroup>

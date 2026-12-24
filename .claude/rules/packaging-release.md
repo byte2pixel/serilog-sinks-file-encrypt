@@ -31,7 +31,7 @@ paths:
   new public member fails the build as RS0016 until it is listed. To add the entries, run
   `dotnet format analyzers <csproj> --diagnostics RS0016`, which writes them into Unshipped.
   Removing or changing a Shipped line fails as RS0017 or RS0016; that is a breaking change of a
-  released API, so do not suppress it. At release, Unshipped moves to Shipped (see the release skill).
+  released API, so do not suppress it. At release, Unshipped moves to Shipped, except `*REMOVED*` lines: each is dropped together with the old Shipped line it names (see the release skill).
   To make a deliberate removal or signature change, keep the Shipped line exactly as it is and
   record the old line in `PublicAPI.Unshipped.txt` with a `*REMOVED*` prefix (a changed signature
   also gets its new line as a normal entry). Never edit a Shipped line to get the build green;
