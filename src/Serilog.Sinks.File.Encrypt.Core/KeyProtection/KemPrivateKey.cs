@@ -65,6 +65,7 @@ internal sealed class KemPrivateKey : IDisposable
     /// </summary>
     /// <returns>The key, or <c>null</c> when a block does not decrypt to the expected key type, which includes a wrong passphrase.</returns>
     /// <exception cref="NotSupportedException">Thrown when the blocks decrypt to keys no suite uses, such as ML-KEM-512.</exception>
+    /// <exception cref="CryptographicException">Thrown when the blocks decrypt but the text around them is damaged.</exception>
     public static KemPrivateKey? TryFromEncryptedPem(string keyText, string passphrase)
     {
         IReadOnlyList<PqcKeyText.PemBlock> blocks = PqcKeyText.ReadBlocks(keyText);
@@ -101,7 +102,9 @@ internal sealed class KemPrivateKey : IDisposable
             return null;
         }
 
-        return Own(mlKem, ecdh);
+        // The text is checked for damage only now that a block has proved to be ML-KEM: one encrypted
+        // block may also be an RSA key, and RSA key text is free to carry other content.
+        return Own(mlKem, ecdh, encryptedKeyText: keyText);
     }
 
     /// <summary>
@@ -166,12 +169,23 @@ internal sealed class KemPrivateKey : IDisposable
     }
 
     /// <summary>
-    /// Takes ownership of the imported keys and picks their suite, disposing both when no suite fits.
+    /// Takes ownership of the imported keys and picks their suite, disposing both when no suite fits
+    /// or the text they were decrypted from is damaged. Unencrypted text passes no
+    /// <paramref name="encryptedKeyText"/>: <see cref="PqcKeyText.TryGetMLKemAlgorithm"/> checked it.
     /// </summary>
-    private static KemPrivateKey Own(MLKem mlKem, ECDiffieHellman? ecdh)
+    private static KemPrivateKey Own(
+        MLKem mlKem,
+        ECDiffieHellman? ecdh,
+        string? encryptedKeyText = null
+    )
     {
         try
         {
+            if (encryptedKeyText is not null && PqcKeyText.IsDamaged(encryptedKeyText))
+            {
+                throw new CryptographicException(PqcKeyText.DamagedKeyTextMessage);
+            }
+
             if (ecdh is null)
             {
                 MLKemSuite suite =

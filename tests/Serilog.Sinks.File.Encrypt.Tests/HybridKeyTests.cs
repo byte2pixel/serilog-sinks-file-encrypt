@@ -96,6 +96,76 @@ public sealed class HybridKeyTests
         EncryptionKey.FromPem(privateKey).Algorithm.ShouldBe(Hybrid);
     }
 
+    // A damaged second block must not leave a hybrid key writing as ML-KEM-768 alone.
+    [Theory]
+    [MemberData(nameof(PqcKeys.HybridKeyDamages), MemberType = typeof(PqcKeys))]
+    public void FromPem_AndEncryptHooks_RejectDamagedHybridKeyText(string damage)
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(Hybrid);
+
+        foreach (
+            string damaged in new[] { publicKey, privateKey }.Select(keyText =>
+                PqcKeys.DamageHybridKey(keyText, damage)
+            )
+        )
+        {
+            Should
+                .Throw<CryptographicException>(() => EncryptionKey.FromPem(damaged))
+                .Message.ShouldStartWith("Damaged key text");
+            Should
+                .Throw<CryptographicException>(() => new EncryptHooks(damaged))
+                .Message.ShouldStartWith("Damaged key text");
+        }
+    }
+
+    // The BEGIN line left ahead of the surviving block is the only trace of this damage.
+    [Fact]
+    public void FromPem_HybridKeyTextWithADamagedFirstBlock_IsReportedAsDamaged()
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(Hybrid);
+
+        foreach (
+            string damaged in new[] { publicKey, privateKey }.Select(keyText =>
+                keyText.Remove(keyText.IndexOf('\n') + 1, 1)
+            )
+        )
+        {
+            Should
+                .Throw<CryptographicException>(() => EncryptionKey.FromPem(damaged))
+                .Message.ShouldStartWith("Damaged key text");
+        }
+    }
+
+    // A file cut after its first block is a well-formed ML-KEM-768 key, so nothing can refuse it.
+    [Fact]
+    public void FromPem_HybridKeyTextCutAfterItsFirstBlock_IsAnMLKem768Key()
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(Hybrid);
+
+        foreach (string keyText in new[] { publicKey, privateKey })
+        {
+            EncryptionKey
+                .FromPem(PqcKeys.FirstBlock(keyText))
+                .Algorithm.ShouldBe(KeyAlgorithm.MLKem768);
+        }
+    }
+
+    // Only what a damaged block would leave behind is refused: PEM allows other text.
+    [Fact]
+    public void FromPem_HybridKeyTextWithComments_AndCrlfBlankLines_IsStillRead()
+    {
+        Pqc.RequireOrSkip(Hybrid);
+        (string publicKey, _) = CryptographicUtils.GenerateKeyPair(Hybrid);
+        string[] blocks = Blocks(publicKey);
+
+        string keyText = $"key of app-2026\r\n{blocks[0]}\r\nP-256 half\r\n{blocks[1]}\r\n\r\n";
+
+        EncryptionKey.FromPem(keyText).Algorithm.ShouldBe(Hybrid);
+    }
+
     public static TheoryData<string> BadLayouts =>
         new()
         {

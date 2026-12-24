@@ -31,6 +31,7 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 - New `KeyAlgorithm.MLKem768WithECDiffieHellmanP256`. `CryptographicUtils.GenerateKeyPair` writes a hybrid key as two standard PEM blocks per file, the ML-KEM-768 key first and the P-256 key second, each passphrase-encrypted when a passphrase is given.
 - `EncryptionKey.FromPem` and `EncryptHooks(string)` recognize the two-block key text, and the new `EncryptionKey.FromMLKemWithECDiffieHellman` takes the two keys directly. Any other mix of ML-KEM and elliptic-curve blocks (another curve, ML-KEM-1024, the other order, a third block) is rejected at construction with `NotSupportedException`.
 - `LocalKeyProvider` loads plain and passphrase-encrypted hybrid private keys. A key with either half wrong fails at the session header.
+- A hybrid key whose second block is damaged, for example by a missing character or END line, is rejected with `CryptographicException` for public and private keys, so it is never used as an ML-KEM-768 key alone. A file cut cleanly after the first block is a valid ML-KEM-768 key and is accepted.
 
 #### CLI: post-quantum keys and multi-key decryption ([#141](https://github.com/byte2pixel/serilog-sinks-file-encrypt/issues/141))
 
