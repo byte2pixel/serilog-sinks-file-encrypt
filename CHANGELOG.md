@@ -58,6 +58,8 @@ A hybrid key pairs ML-KEM-768 with an elliptic-curve P-256 key, so a session sta
 - The reader finds the next session header however far past unreadable data it is. Before, it searched only the first 8 KiB, so one damaged session, or a session under a key you did not pass, could hide every session after it: `decrypt` reported fewer messages or none, sometimes with exit code `0`. Every release since 3.0.0 had this defect; decrypt such logs again with 7.0.0.
 - `LocalKeyProvider` disposes the private keys it had already loaded when a later key fails to load.
 - A session header cut off by the end of the file is no longer taken for a clean end of the file. With `ErrorHandlingMode.Skip` it counts in `FailedHeaders`: `serilog-encrypt decrypt` warns about it, and `reencrypt` refuses the file as damaged unless `--allow-damaged` is given. With `ErrorHandlingMode.ThrowException` the reader throws a `CryptographicException`, so `decrypt --strict` exits `1`.
+- A session whose 8-byte start marker is damaged now counts in `FailedHeaders`. Before, the reader skipped the first session of a file, or a later one with only the marker's last four bytes damaged, without counting it: `decrypt` reported the file as decrypted, and `reencrypt` could write it without its last session and exit `0`. `reencrypt` now refuses such a file as damaged and gives the marker's position.
+- CLI: `decrypt --strict` fails a file with a damaged start marker or an invalid frame length, exits `1`, and goes on to the other files and the summary. Before, such a file ended the run without a summary and with the usage-error code `2`.
 - CLI: a `decrypt` glob such as `logs/*` now also skips names ending in `.decrypted`, the output of an input with no extension (`app` → `app.decrypted`). A second run over the same glob tried to decrypt that plaintext and exited `4` (nothing decrypted). A `reencrypt` glob skips these names too.
 
 ### Format versions
@@ -93,6 +95,7 @@ A session whose header cannot be decrypted (no matching key, a damaged header, o
 
 - `serilog-encrypt decrypt --require-sealed` exits `5` for such a file, and `✓ All N session(s) sealed and complete` is no longer printed for it. Without `--require-sealed` the exit code is unchanged, and `--strict` still exits `1`.
 - `DecryptionResult.AllSessionsSealed` is `false` when `FailedHeaders` is above zero. In the `--json` report the file's `allSessionsSealed` follows it, and the summary's is `false` when any file of the run has a failed header.
+- Data at the start of a file that is not a session header counts as one failed header when the file holds a session further on: it can be a session whose start marker is damaged. A log that began as plain text before encryption was turned on cannot be told apart from that, so it exits `5` as well.
 - A script that relied on exit `0` for a file holding sessions of another key needs that key as well (`-k` may repeat), or has to drop `--require-sealed`.
 
 #### .NET 8.0 target removed

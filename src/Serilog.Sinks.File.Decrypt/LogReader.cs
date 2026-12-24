@@ -288,7 +288,9 @@ public sealed class LogReader : IDisposable
             // one's first byte.
             FinalizeSession(failedAtPosition: _nextSyncPosition);
             ReplaceContext(DecryptionContext.Empty);
-            _state = ReaderState.ReadingHeader;
+            // The search starts here, not in ProcessHeaderAsync, which counts bytes that are not a
+            // header as a lost session. These bytes belong to the session counted just above.
+            ResyncAtNextHeader();
         }
     }
 
@@ -567,6 +569,8 @@ public sealed class LogReader : IDisposable
                 _state = ReaderState.Completed;
                 return;
             }
+
+            long headerPosition = _nextSyncPosition;
             try
             {
                 await ReadMarkerAndHeaderAsync(cancellationToken);
@@ -575,8 +579,18 @@ public sealed class LogReader : IDisposable
             catch (InvalidDataException ex)
                 when (_options.ErrorHandlingMode != ErrorHandlingMode.ThrowException)
             {
+                // Only a wrong marker arrives here: ProcessSessionHeaderAsync wraps its own failures.
                 _logger?.Error(ex, "Invalid data encountered while reading header");
-                HandleHeaderError();
+                bool foundHeader = ResyncAtNextHeader();
+
+                // In a log that holds a session, these bytes are taken for a session whose marker is
+                // damaged: nothing else can say that its messages are missing. An input without any
+                // session keeps zero failures, which is how callers tell a foreign file.
+                if (foundHeader || _decryptedSessions > 0)
+                {
+                    _failedHeaders++;
+                    _sink.HeaderFailed(headerPosition, ex.Message);
+                }
             }
             catch (CryptographicException ex)
                 when (_options.ErrorHandlingMode != ErrorHandlingMode.ThrowException)
@@ -585,17 +599,22 @@ public sealed class LogReader : IDisposable
                     ex,
                     "Cryptographic error encountered while processing header, likely due to invalid session key or corrupted header data."
                 );
-                HandleHeaderError();
+                ResyncAtNextHeader();
             }
         }
     }
 
-    private void HandleHeaderError()
+    /// <summary>
+    /// Moves to the next session header at or after the sync position, or completes the run when
+    /// there is none.
+    /// </summary>
+    /// <returns>Whether a header was found.</returns>
+    private bool ResyncAtNextHeader()
     {
         _state = ReaderState.ReadingHeader;
 
         _logger?.Information(
-            "Header processing error at position {InputPosition}, attempting to resync at the next header.",
+            "Unreadable data at position {InputPosition}, attempting to resync at the next header.",
             _input.Position
         );
 
@@ -606,12 +625,11 @@ public sealed class LogReader : IDisposable
             _nextSyncPosition = foundPos;
             _resyncAttempts++;
             _input.Position = _nextSyncPosition;
+            return true;
         }
-        else
-        {
-            // No header found - we're done
-            _state = ReaderState.Completed;
-        }
+
+        _state = ReaderState.Completed;
+        return false;
     }
 
     private async Task ReadMarkerAndHeaderAsync(CancellationToken cancellationToken)

@@ -197,6 +197,8 @@ bool trustworthy = result.AllSessionsSealed;   // ≥1 session, no failed header
 int suspect      = result.UnsealedSessions;    // Unsealed + SealCountMismatch + SealInvalid
 ```
 
+Data at the start of a log that is not a session header counts as one failed header when the log holds a session further on, so `AllSessionsSealed` is `false`. It can be a session whose start marker is damaged, or plain text written before encryption was turned on; the reader cannot tell which.
+
 For a strict audit posture, set `RequireSealed` — combined with `ErrorHandlingMode.ThrowException`, any session that is not cryptographically verified as sealed (including all v1 sessions) throws:
 
 ```csharp

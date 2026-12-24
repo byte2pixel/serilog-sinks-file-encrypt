@@ -722,6 +722,39 @@ public class ReencryptCommandLineTests
         output.Sessions.Select(s => s.SealStatus).ShouldBe([SealStatus.Sealed]);
     }
 
+    // Source: a defect found while fixing damaged start markers for 7.0.0: with the last four of the
+    // marker's eight bytes damaged, the file's last session was dropped and the run exited 0.
+    [Fact]
+    public async Task LastSessionWithADamagedMarker_IsRefusedAndListed()
+    {
+        AddRsaTargetKey();
+        EncryptionKey rsa = EncryptionKey.FromPem(_rsa.Public);
+        byte[] intact = Session(rsa, "", _lines, seal: true);
+        byte[] damaged = Session(rsa, "", ["lost\n"], seal: true);
+        damaged.AsSpan(4, 4).Clear();
+        _fileSystem.AddFile("app.log", new MockFileData([.. intact, .. damaged]));
+
+        CommandAppResult result = await RunAsync(
+            "reencrypt",
+            "app.log",
+            "-k",
+            "rsa_private.pem",
+            "--to",
+            "target_public.pem",
+            "--json"
+        );
+
+        result.ExitCode.ShouldBe(ExitCodes.Damaged);
+        _fileSystem.AllFiles.ShouldNotContain(f => f.Contains(".reencrypted."));
+        using JsonDocument report = JsonDocument.Parse(result.Output);
+        report
+            .RootElement.GetProperty("files")[0]
+            .GetProperty("failedHeaders")
+            .EnumerateArray()
+            .Select(h => h.GetProperty("position").GetInt64())
+            .ShouldBe([intact.Length]);
+    }
+
     [Fact]
     public async Task WriteFailingPartwayThroughAFile_ExitsRuntimeFailureAndLeavesNoOutput()
     {

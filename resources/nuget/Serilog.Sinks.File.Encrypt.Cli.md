@@ -14,7 +14,7 @@ A command-line tool for generating key pairs (post-quantum hybrid, ML-KEM or RSA
 > - Post-quantum keys need a platform with ML-KEM: Linux with OpenSSL 3.5 or later, Windows 11 24H2 or Windows Server 2025. .NET 10 has no ML-KEM on macOS. Logs written with these keys use format v3, which only v7.0.0 and later can read.
 > - `decrypt` accepts `-k` and `--id` more than once, so one run decrypts a log written under several keys.
 > - New `reencrypt` command rewrites old logs under a new key, for example RSA logs under a post-quantum key. It adds exit code `6`. See *Re-encrypt Log Files* below.
-> - `decrypt --require-sealed` exits `5` when a session could not be decrypted, for example because its key was not given. Earlier versions exited `0` when every other session was sealed.
+> - `decrypt --require-sealed` exits `5` when a session could not be decrypted, for example because its key was not given or its start marker is damaged. Earlier versions exited `0` when every other session was sealed.
 
 > [!WARNING]
 > **v6.0.0 Breaking Changes**
@@ -188,7 +188,7 @@ The seal on each new session reflects what the old session proved, never more:
 | `Unsealed` (crashed or truncated tail), or v1 (no seal) | Written unsealed |
 | `SealCountMismatch`, `SealInvalid`, or a span that did not decrypt | Refused: no output for the file, exit code `6` |
 
-A process that crashed while writing a frame leaves a partial frame, which counts as damage too. `--allow-damaged` writes what decrypted from such a file, each affected session unsealed. The report gives a byte position in the source file for two kinds of loss: the header of a session that did not open (`failedHeaders[].position`), and the first frame or seal of a session that did not decrypt (`sessions[].failedAtPosition`). Nothing of that session from that position on is in the output. Two other kinds have no position. Frames missing before an intact seal (`SealCountMismatch`) show only in the frame count the seal declares (`declaredFrameCount`), and undecryptable bytes before the first session only in the count of times the reader skipped bytes (`resyncAttempts`).
+A process that crashed while writing a frame leaves a partial frame, which counts as damage too. `--allow-damaged` writes what decrypted from such a file, each affected session unsealed. The report gives a byte position in the source file for three kinds of loss: the header of a session that did not open, bytes where a header belongs that are not one, such as before the first session (both in `failedHeaders[].position`), and the first frame or seal of a session that did not decrypt (`sessions[].failedAtPosition`). Nothing of that session from that position on is in the output. One other kind has no position: frames missing before an intact seal (`SealCountMismatch`) show only in the frame count the seal declares (`declaredFrameCount`).
 
 **Arguments:**
 - `<PATH>`: Path to an encrypted log file, or a glob pattern. A glob skips files whose name contains `.reencrypted.` or ends in `.reencrypted` (the output of an input with no extension).
@@ -285,7 +285,7 @@ serilog-encrypt decrypt app.log -k private_key.pem --strict
 ```
 
 **Seal Verification (v2-format logs, v6.0.0+):**
-Each decrypted session's end-of-log seal status is reported: `✓ All N session(s) sealed and complete` for verified logs, a warning for unsealed sessions (the application crashed or the tail was truncated — indistinguishable), and an error when a sealed log's tail was provably truncated or the seal was tampered with. A session that could not be decrypted is counted as a failed header, and the `✓ All N session(s)` line is not printed for that file. To fail on anything that is not verified complete:
+Each decrypted session's end-of-log seal status is reported: `✓ All N session(s) sealed and complete` for verified logs, a warning for unsealed sessions (the application crashed or the tail was truncated — indistinguishable), and an error when a sealed log's tail was provably truncated or the seal was tampered with. A session that could not be decrypted is counted as a failed header, and the `✓ All N session(s)` line is not printed for that file. The same holds for data at the start of the file that is not a session header, because it can be a session whose start marker is damaged. To fail on anything that is not verified complete:
 ```bash
 serilog-encrypt decrypt app.log -k private_key.pem --strict --require-sealed
 ```
