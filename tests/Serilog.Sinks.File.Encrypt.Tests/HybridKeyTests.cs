@@ -104,10 +104,12 @@ public sealed class HybridKeyTests
         Pqc.RequireOrSkip(Hybrid);
         (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(Hybrid);
 
-        foreach (string keyText in new[] { publicKey, privateKey })
+        foreach (
+            string damaged in new[] { publicKey, privateKey }.Select(keyText =>
+                PqcKeys.DamageHybridKey(keyText, damage)
+            )
+        )
         {
-            string damaged = PqcKeys.DamageHybridKey(keyText, damage);
-
             Should
                 .Throw<CryptographicException>(() => EncryptionKey.FromPem(damaged))
                 .Message.ShouldStartWith("Damaged key text");
@@ -124,10 +126,12 @@ public sealed class HybridKeyTests
         Pqc.RequireOrSkip(Hybrid);
         (string publicKey, string privateKey) = CryptographicUtils.GenerateKeyPair(Hybrid);
 
-        foreach (string keyText in new[] { publicKey, privateKey })
+        foreach (
+            string damaged in new[] { publicKey, privateKey }.Select(keyText =>
+                keyText.Remove(keyText.IndexOf('\n') + 1, 1)
+            )
+        )
         {
-            string damaged = keyText.Remove(keyText.IndexOf('\n') + 1, 1);
-
             Should
                 .Throw<CryptographicException>(() => EncryptionKey.FromPem(damaged))
                 .Message.ShouldStartWith("Damaged key text");

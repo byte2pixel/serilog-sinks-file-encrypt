@@ -102,16 +102,9 @@ internal sealed class KemPrivateKey : IDisposable
             return null;
         }
 
-        // Only once a block has proved to be ML-KEM: one encrypted block may also be an RSA key, and
-        // RSA key text is free to carry other content.
-        if (PqcKeyText.IsDamaged(keyText))
-        {
-            mlKem.Dispose();
-            ecdh?.Dispose();
-            throw new CryptographicException(PqcKeyText.DamagedKeyTextMessage);
-        }
-
-        return Own(mlKem, ecdh);
+        // The text is checked for damage only now that a block has proved to be ML-KEM: one encrypted
+        // block may also be an RSA key, and RSA key text is free to carry other content.
+        return Own(mlKem, ecdh, encryptedKeyText: keyText);
     }
 
     /// <summary>
@@ -176,12 +169,23 @@ internal sealed class KemPrivateKey : IDisposable
     }
 
     /// <summary>
-    /// Takes ownership of the imported keys and picks their suite, disposing both when no suite fits.
+    /// Takes ownership of the imported keys and picks their suite, disposing both when no suite fits
+    /// or the text they were decrypted from is damaged. Unencrypted text passes no
+    /// <paramref name="encryptedKeyText"/>: <see cref="PqcKeyText.TryGetMLKemAlgorithm"/> checked it.
     /// </summary>
-    private static KemPrivateKey Own(MLKem mlKem, ECDiffieHellman? ecdh)
+    private static KemPrivateKey Own(
+        MLKem mlKem,
+        ECDiffieHellman? ecdh,
+        string? encryptedKeyText = null
+    )
     {
         try
         {
+            if (encryptedKeyText is not null && PqcKeyText.IsDamaged(encryptedKeyText))
+            {
+                throw new CryptographicException(PqcKeyText.DamagedKeyTextMessage);
+            }
+
             if (ecdh is null)
             {
                 MLKemSuite suite =
