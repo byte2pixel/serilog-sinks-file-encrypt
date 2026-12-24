@@ -1,10 +1,1 @@
 #nullable enable
-Serilog.Sinks.File.Encrypt.EncryptHooks.EncryptHooks(Serilog.Sinks.File.Encrypt.Models.EncryptionKey! key, string! keyId = "") -> void
-Serilog.Sinks.File.Encrypt.LogWriter.LogWriter(System.IO.Stream! inner, Serilog.Sinks.File.Encrypt.Models.EncryptionKey! key, string! keyId = "") -> void
-Serilog.Sinks.File.Encrypt.Models.EncryptionKey
-Serilog.Sinks.File.Encrypt.Models.EncryptionKey.Algorithm.get -> Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm
-Serilog.Sinks.File.Encrypt.Models.EncryptionKey.MaxKeyIdLength.get -> int
-static Serilog.Sinks.File.Encrypt.Models.EncryptionKey.FromMLKem(System.Security.Cryptography.MLKem! key) -> Serilog.Sinks.File.Encrypt.Models.EncryptionKey!
-static Serilog.Sinks.File.Encrypt.Models.EncryptionKey.FromMLKemWithECDiffieHellman(System.Security.Cryptography.MLKem! mlKem, System.Security.Cryptography.ECDiffieHellman! ecdh) -> Serilog.Sinks.File.Encrypt.Models.EncryptionKey!
-static Serilog.Sinks.File.Encrypt.Models.EncryptionKey.FromPem(string! key) -> Serilog.Sinks.File.Encrypt.Models.EncryptionKey!
-static Serilog.Sinks.File.Encrypt.Models.EncryptionKey.FromRsa(System.Security.Cryptography.RSA! rsa) -> Serilog.Sinks.File.Encrypt.Models.EncryptionKey!

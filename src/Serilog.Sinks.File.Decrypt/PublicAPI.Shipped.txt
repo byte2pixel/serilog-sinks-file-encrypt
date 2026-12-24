@@ -37,7 +37,6 @@ Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.DecryptionOptions() -> void
 Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.Equals(Serilog.Sinks.File.Decrypt.Models.DecryptionOptions? other) -> bool
 Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.ErrorHandlingMode.get -> Serilog.Sinks.File.Decrypt.Models.ErrorHandlingMode
 Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.ErrorHandlingMode.init -> void
-Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.KeyProvider.get -> Serilog.Sinks.File.Decrypt.Interfaces.IKeyProvider!
 Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.KeyProvider.init -> void
 Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.RequireSealed.get -> bool
 Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.RequireSealed.init -> void
@@ -92,3 +91,29 @@ static Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.operator !=(Serilog.S
 static Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.operator ==(Serilog.Sinks.File.Decrypt.Models.DecryptionOptions? left, Serilog.Sinks.File.Decrypt.Models.DecryptionOptions? right) -> bool
 static Serilog.Sinks.File.Decrypt.Models.SessionResult.operator !=(Serilog.Sinks.File.Decrypt.Models.SessionResult? left, Serilog.Sinks.File.Decrypt.Models.SessionResult? right) -> bool
 static Serilog.Sinks.File.Decrypt.Models.SessionResult.operator ==(Serilog.Sinks.File.Decrypt.Models.SessionResult? left, Serilog.Sinks.File.Decrypt.Models.SessionResult? right) -> bool
+override Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.Equals(object? obj) -> bool
+override Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.GetHashCode() -> int
+override Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.ToString() -> string!
+Serilog.Sinks.File.Decrypt.Interfaces.IKemKeyProvider
+Serilog.Sinks.File.Decrypt.Interfaces.IKemKeyProvider.DecapsulateAsync(Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]!>!
+Serilog.Sinks.File.Decrypt.LocalKeyProvider.DecapsulateAsync(Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]!>!
+Serilog.Sinks.File.Decrypt.LocalKeyProvider.LocalKeyProvider(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string!>>! keys, string? passphrase) -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionContext.KeyAlgorithm.get -> Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.KemKeyProvider.get -> Serilog.Sinks.File.Decrypt.Interfaces.IKemKeyProvider?
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.KemKeyProvider.init -> void
+Serilog.Sinks.File.Decrypt.Models.DecryptionOptions.KeyProvider.get -> Serilog.Sinks.File.Decrypt.Interfaces.IKeyProvider?
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.<Clone>$() -> Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest!
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.Algorithm.get -> Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.Algorithm.init -> void
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.Deconstruct(out string! KeyId, out Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm Algorithm, out System.ReadOnlyMemory<byte> Encapsulation) -> void
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.Encapsulation.get -> System.ReadOnlyMemory<byte>
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.Encapsulation.init -> void
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.Equals(Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest? other) -> bool
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.KemDecapsulationRequest(string! KeyId, Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm Algorithm, System.ReadOnlyMemory<byte> Encapsulation) -> void
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.KeyId.get -> string!
+Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.KeyId.init -> void
+Serilog.Sinks.File.Decrypt.Models.SessionResult.KeyAlgorithm.get -> Serilog.Sinks.File.Encrypt.Models.KeyAlgorithm
+Serilog.Sinks.File.Decrypt.Models.SessionResult.KeyAlgorithm.init -> void
+static Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.operator !=(Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest? left, Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest? right) -> bool
+static Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest.operator ==(Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest? left, Serilog.Sinks.File.Decrypt.Models.KemDecapsulationRequest? right) -> bool
